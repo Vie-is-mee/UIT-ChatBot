@@ -218,7 +218,12 @@ def generate_answer(
     answer_text = llm_result["answer"]
 
     # 5b. Nếu LLM báo không có dữ liệu từ DB nội bộ và chưa chạy Web RAG -> Kích hoạt Web RAG dự phòng (Pass 2)
-    if _answer_has_no_data(answer_text) and not used_web and settings.WEB_SEARCH_ENABLED:
+    if (
+        settings.ALLOW_SECOND_LLM_PASS
+        and _answer_has_no_data(answer_text)
+        and not used_web
+        and settings.WEB_SEARCH_ENABLED
+    ):
         app_logger.info("LLM báo không có dữ liệu từ DB nội bộ → Kích hoạt Web RAG dự phòng (Pass 2)...")
         web_ctx, web_src = _try_web_search(query, scope)
         if web_ctx:
