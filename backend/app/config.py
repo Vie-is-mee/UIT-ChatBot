@@ -13,8 +13,13 @@ class Settings(BaseSettings):
     EMBEDDING_MODEL: str = "models/gemini-embedding-001"
 
     # ── LLM params ────────────────────────────────────────────────────────────
-    MAX_TOKENS: int = 4096
+    MAX_TOKENS: int = 8192
     TEMPERATURE: float = 0.5
+    # Gemini 2.5 (flash/flash-lite) trừ token "thinking" ẩn thẳng vào MAX_TOKENS.
+    # 0 = tắt thinking hoàn toàn, dành trọn ngân sách cho answer thật (khuyến nghị
+    # cho tác vụ RAG/QA có system prompt đã quy định rõ luật). Có thể chỉnh lên
+    # vài trăm nếu cần model "suy nghĩ" nhiều hơn cho câu hỏi phức tạp.
+    GEMINI_THINKING_BUDGET: int = 0
     TOP_K_RETRIEVAL: int = 3
     MAX_INPUT_LENGTH: int = 1000
 
