@@ -393,7 +393,7 @@ def _get_simplified_query(query: str) -> str:
         return q_clean
 
     # Thử rút gọn bằng Groq (llama-3.1-8b-instant) cực nhanh
-    if settings.GROQ_API_KEY:
+    if settings.LLM_QUERY_REWRITE_ENABLED and settings.GROQ_API_KEY:
         try:
             import requests
             headers = {
@@ -424,7 +424,7 @@ def _get_simplified_query(query: str) -> str:
             app_logger.warning(f"Không thể rút gọn câu truy vấn bằng Groq: {e}")
 
     # Thử rút gọn bằng Gemini
-    if settings.GOOGLE_API_KEY:
+    if settings.LLM_QUERY_REWRITE_ENABLED and settings.GOOGLE_API_KEY:
         try:
             from google import genai
             from google.genai import types
