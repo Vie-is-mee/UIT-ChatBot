@@ -8,18 +8,32 @@ class Settings(BaseSettings):
     # ── Groq API ───────────────────────────────────────────────────────────────
     GROQ_API_KEY: str = ""
 
-    LLM_MODEL: str = "qwen/qwen3-32b"
-    LLM_FALLBACK_MODEL: str = "llama-3.1-8b-instant"
+    LLM_MODEL: str = "models/gemini-2.5-flash-lite"
+    LLM_FALLBACK_MODEL: str = "models/gemini-2.5-flash"
     EMBEDDING_MODEL: str = "models/gemini-embedding-001"
 
     # ── LLM params ────────────────────────────────────────────────────────────
-    MAX_TOKENS: int = 8192
+    # Không dùng một mức 8192 chung cho mọi request. Chatbot này chỉ yêu cầu tối đa
+    # khoảng 500 từ, nên ngân sách động 512/1536/3072 là đủ và tiết kiệm quota hơn.
+    MAX_TOKENS: int = 1536  # tương thích ngược cho code cũ
+    GEMINI_SHORT_OUTPUT_TOKENS: int = 512
+    GEMINI_DEFAULT_OUTPUT_TOKENS: int = 1536
+    GEMINI_LONG_OUTPUT_TOKENS: int = 3072
+    GROQ_DEFAULT_OUTPUT_TOKENS: int = 1536
+    GROQ_LONG_OUTPUT_TOKENS: int = 3072
     TEMPERATURE: float = 0.5
-    # Gemini 2.5 (flash/flash-lite) trừ token "thinking" ẩn thẳng vào MAX_TOKENS.
-    # 0 = tắt thinking hoàn toàn, dành trọn ngân sách cho answer thật (khuyến nghị
-    # cho tác vụ RAG/QA có system prompt đã quy định rõ luật). Có thể chỉnh lên
-    # vài trăm nếu cần model "suy nghĩ" nhiều hơn cho câu hỏi phức tạp.
+
+    # Gemini 2.5 Flash cho phép thinking_budget=0. Flash-Lite mặc định hầu như
+    # không thinking; giữ 0 để ưu tiên token cho câu trả lời thực tế.
     GEMINI_THINKING_BUDGET: int = 0
+
+    # SDK Google đã có retry cho lỗi tạm thời. Ứng dụng chỉ retry thêm tối đa 1 lần
+    # với 5xx; không retry 429 liên tục vì có thể là quota theo phút/ngày.
+    LLM_TRANSIENT_RETRIES: int = 1
+
+    # Tránh một câu hỏi gọi thêm LLM chỉ để rút gọn query và tránh pass LLM thứ hai.
+    LLM_QUERY_REWRITE_ENABLED: bool = False
+    ALLOW_SECOND_LLM_PASS: bool = False
     TOP_K_RETRIEVAL: int = 3
     MAX_INPUT_LENGTH: int = 1000
 
@@ -29,7 +43,7 @@ class Settings(BaseSettings):
     # ── Hội thoại & Session ───────────────────────────────────────────────────
     MAX_HISTORY_TURNS: int = 3     
     # ── Rate Limiting ─────────────────────────────────────────────────────────
-    RATE_LIMIT_MAX_REQUESTS: int = 20
+    RATE_LIMIT_MAX_REQUESTS: int = 8
     RATE_LIMIT_WINDOW_SECONDS: int = 60
 
     # ── Cache / Session ───────────────────────────────────────────────────────
