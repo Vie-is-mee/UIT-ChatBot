@@ -9,6 +9,7 @@ Tính năng:
 
 import json
 import random
+import re
 import time
 from app.config import settings
 from app.utils.logger import app_logger
@@ -18,6 +19,28 @@ _FALLBACK = {
     "answer": "Dạ, mình đang gặp chút sự cố kết nối AI. Bạn thử lại sau nhé!",
     "suggestions": ["Lịch sử UIT?", "Thành tựu UIT?", "Đời sống sinh viên?"],
 }
+
+
+def _repair_truncated_json(raw: str) -> Optional[dict]:
+    """
+    Cứu vãn nội dung khi JSON bị cắt cụt giữa chừng (do hết max_output_tokens
+    trước khi model kịp đóng dấu ngoặc). Trích phần giá trị của "answer" bằng
+    regex thay vì json.loads, rồi cắt bớt câu dở dang cuối cùng cho gọn.
+    """
+    match = re.search(r'"answer"\s*:\s*"((?:[^"\\]|\\.)*)', raw, re.DOTALL)
+    if not match:
+        return None
+    fragment = match.group(1)
+    try:
+        answer_text = json.loads(f'"{fragment}"')
+    except json.JSONDecodeError:
+        answer_text = fragment.replace("\\n", "\n").replace('\\"', '"')
+    # Cắt bỏ câu/cụm từ cuối cùng bị dở dang (không kết thúc bằng dấu câu)
+    trimmed = re.sub(r'[^.!?…\n]*$', '', answer_text).rstrip()
+    answer_text = trimmed if trimmed else answer_text.strip()
+    if not answer_text:
+        return None
+    return {"answer": answer_text, "suggestions": _FALLBACK["suggestions"]}
 
 def _get_client(api_key: str = ""):
     """Khởi tạo Gemini client với key tùy chọn."""
@@ -95,10 +118,37 @@ Quy tắc:
 
     prompt = f"{history_block}\n\n{context_note}\nTÀI LIỆU:\n{context}\n\nCÂU HỎI:\n{query}"
 
-    def _call_gemini(target_key, model_name):
+    def _call_gemini(target_key, model_name, force_concise: bool = False):
         from google.genai import types
         client = _get_client(target_key)
-        
+
+        effective_instruct = sys_instruct
+        if force_concise:
+            # Lần gọi này là RETRY sau khi lần trước bị cắt vì hết token.
+            # Thay vì tóm tắt SAU KHI đã lỗi (không thể - dữ liệu đã mất),
+            # ta yêu cầu model tự giới hạn độ dài NGAY TỪ ĐẦU cho lần sinh lại.
+            effective_instruct += (
+                "\n\n9. GHI CHÚ HỆ THỐNG (ưu tiên cao nhất): Lần trả lời trước đã bị "
+                "cắt vì vượt quá giới hạn token. Lần này BẮT BUỘC trả lời trong "
+                "khoảng 100-150 từ, chỉ giữ ý quan trọng nhất, bỏ mọi chi tiết phụ, "
+                "và đảm bảo chuỗi JSON luôn được đóng đầy đủ (không bỏ dở)."
+            )
+
+        # Ngân sách "thinking" của Gemini 2.5 bị trừ trực tiếp vào max_output_tokens.
+        # Với câu hỏi cần trả lời dài (storytelling, liệt kê), model có thể tiêu hết
+        # ngân sách vào suy luận ẩn trước khi kịp sinh JSON -> response bị cắt cụt.
+        # Tắt/giới hạn thinking để dành trọn ngân sách cho nội dung trả lời thật.
+        gen_config_kwargs = dict(
+            system_instruction=effective_instruct,
+            temperature=settings.TEMPERATURE,
+            max_output_tokens=settings.MAX_TOKENS,
+            response_mime_type="application/json",
+        )
+        if "2.5" in model_name or "flash" in model_name:
+            gen_config_kwargs["thinking_config"] = types.ThinkingConfig(
+                thinking_budget=settings.GEMINI_THINKING_BUDGET
+            )
+
         backoff_delays = [1, 2, 4]
         max_attempts = len(backoff_delays) + 1
         for attempt in range(max_attempts):
@@ -106,19 +156,40 @@ Quy tắc:
                 response = client.models.generate_content(
                     model=model_name,
                     contents=prompt,
-                    config=types.GenerateContentConfig(
-                        system_instruction=sys_instruct,
-                        temperature=settings.TEMPERATURE,
-                        max_output_tokens=settings.MAX_TOKENS,
-                        response_mime_type="application/json",
-                    ),
+                    config=types.GenerateContentConfig(**gen_config_kwargs),
                 )
-                raw = response.text.strip()
+
+                candidate = response.candidates[0] if response.candidates else None
+                finish_reason = str(getattr(candidate, "finish_reason", "")) if candidate else ""
+                was_truncated = "MAX_TOKENS" in finish_reason
+
+                raw = (response.text or "").strip()
                 if "```json" in raw:
                     raw = raw.split("```json")[1].split("```")[0].strip()
                 elif "```" in raw:
                     raw = raw.split("```")[1].split("```")[0].strip()
-                return json.loads(raw)
+
+                if not raw:
+                    raise ValueError(f"Gemini trả về rỗng (finish_reason={finish_reason})")
+
+                try:
+                    return json.loads(raw)
+                except json.JSONDecodeError as parse_err:
+                    if was_truncated and not force_concise:
+                        app_logger.warning(
+                            f"Câu trả lời của {model_name} bị cắt do MAX_TOKENS. "
+                            "Đang gọi lại với yêu cầu súc tích hơn..."
+                        )
+                        return _call_gemini(target_key, model_name, force_concise=True)
+                    # Không retry được nữa (hoặc lần retry cũng bị cắt) -> cứu vãn
+                    # nội dung đã sinh ra thay vì vứt bỏ toàn bộ và trả fallback cứng.
+                    repaired = _repair_truncated_json(raw)
+                    if repaired is not None:
+                        app_logger.warning(
+                            f"Dùng JSON đã 'vá' cho {model_name} sau lỗi parse: {parse_err}"
+                        )
+                        return repaired
+                    raise
             except Exception as e:
                 err_str = str(e).lower()
                 is_429 = "429" in err_str or "resource_exhausted" in err_str or "too many requests" in err_str
