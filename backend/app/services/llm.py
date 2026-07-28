@@ -21,6 +21,109 @@ _FALLBACK = {
 }
 
 
+_FACTOID_HINTS = (
+    "ai là", "bao nhiêu", "năm nào", "ngày nào", "ở đâu", "địa chỉ",
+    "viết tắt", "có phải", "đúng không", "hiệu trưởng", "thành lập năm",
+)
+_LONG_ANSWER_HINTS = (
+    "kể", "câu chuyện", "storytelling", "hành trình", "cột mốc", "dấu mốc",
+    "chi tiết", "toàn cảnh", "so sánh", "chương trình đào tạo", "danh sách môn",
+    "điểm chuẩn", "học phí", "tín chỉ", "lịch học", "lịch thi",
+)
+_DEPRECATED_MODEL_ALIASES = {
+    # Model này không còn trong danh sách model Groq hiện hành.
+    "qwen/qwen3-32b": "llama-3.1-8b-instant",
+}
+
+
+def _normalize_model_name(model_name: str) -> str:
+    return (model_name or "").removeprefix("models/").lower()
+
+
+def _resolve_model_alias(model_name: str) -> str:
+    replacement = _DEPRECATED_MODEL_ALIASES.get(model_name, model_name)
+    if replacement != model_name:
+        app_logger.warning(
+            f"Model {model_name} đã cũ/không còn khả dụng; tự chuyển sang {replacement}."
+        )
+    return replacement
+
+
+def _supports_gemini_25_thinking_budget(model_name: str) -> bool:
+    model_id = _normalize_model_name(model_name)
+    return bool(re.match(r"^gemini-2\.5-flash(?:-lite)?(?:$|-preview)", model_id))
+
+
+def _is_long_answer_request(query: str, context: str) -> bool:
+    lower = query.lower()
+    return (
+        any(hint in lower for hint in _LONG_ANSWER_HINTS)
+        or "|---" in context
+        or context.count("\n") >= 35
+    )
+
+
+def _is_factoid_request(query: str) -> bool:
+    lower = query.lower().strip()
+    return len(lower) <= 120 and any(hint in lower for hint in _FACTOID_HINTS)
+
+
+def _select_output_budget(query: str, context: str, provider: str, force_concise: bool) -> int:
+    if force_concise:
+        return 1024
+    if provider == "gemini":
+        if _is_factoid_request(query):
+            return settings.GEMINI_SHORT_OUTPUT_TOKENS
+        if _is_long_answer_request(query, context):
+            return settings.GEMINI_LONG_OUTPUT_TOKENS
+        return settings.GEMINI_DEFAULT_OUTPUT_TOKENS
+    if _is_long_answer_request(query, context):
+        return settings.GROQ_LONG_OUTPUT_TOKENS
+    return settings.GROQ_DEFAULT_OUTPUT_TOKENS
+
+
+def _error_status_code(exc: Exception) -> Optional[int]:
+    for attr in ("code", "status_code"):
+        value = getattr(exc, attr, None)
+        try:
+            if value is not None:
+                return int(value)
+        except (TypeError, ValueError):
+            pass
+    response = getattr(exc, "response", None)
+    value = getattr(response, "status_code", None)
+    try:
+        return int(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _is_rate_limit_error(exc: Exception) -> bool:
+    code = _error_status_code(exc)
+    err = str(exc).lower()
+    return code == 429 or "resource_exhausted" in err or "too many requests" in err
+
+
+def _is_transient_server_error(exc: Exception) -> bool:
+    code = _error_status_code(exc)
+    err = str(exc).lower()
+    return code in {408, 500, 502, 503, 504} or "unavailable" in err or "deadline_exceeded" in err
+
+
+def _log_gemini_usage(response, model_name: str, output_budget: int) -> None:
+    usage = getattr(response, "usage_metadata", None)
+    if not usage:
+        return
+    prompt_tokens = getattr(usage, "prompt_token_count", None)
+    answer_tokens = getattr(usage, "candidates_token_count", None)
+    thinking_tokens = getattr(usage, "thoughts_token_count", None)
+    total_tokens = getattr(usage, "total_token_count", None)
+    app_logger.info(
+        "Gemini usage | model=%s | budget=%s | input=%s | answer=%s | thinking=%s | total=%s",
+        model_name, output_budget, prompt_tokens, answer_tokens, thinking_tokens, total_tokens,
+    )
+
+
 def _repair_truncated_json(raw: str) -> Optional[dict]:
     """
     Cứu vãn nội dung khi JSON bị cắt cụt giữa chừng (do hết max_output_tokens
@@ -76,8 +179,8 @@ def generate_text(
 ) -> dict:
     """Sinh câu trả lời với đầy đủ ngữ cảnh và cơ chế fallback key & fallback model."""
     is_groq = not settings.LLM_MODEL.startswith("models/")
-    primary_model = settings.LLM_MODEL
-    fallback_model = settings.LLM_FALLBACK_MODEL
+    primary_model = _resolve_model_alias(settings.LLM_MODEL)
+    fallback_model = _resolve_model_alias(settings.LLM_FALLBACK_MODEL)
 
     role_name = "Trường Đại học Công nghệ Thông tin (UIT)" if scope == "uit" else "Khoa Công nghệ Phần mềm (CNPM) - Trường UIT"
     history_block = _build_history_block(conversation_history or [])
@@ -138,18 +241,24 @@ Quy tắc:
         # Với câu hỏi cần trả lời dài (storytelling, liệt kê), model có thể tiêu hết
         # ngân sách vào suy luận ẩn trước khi kịp sinh JSON -> response bị cắt cụt.
         # Tắt/giới hạn thinking để dành trọn ngân sách cho nội dung trả lời thật.
+        output_budget = _select_output_budget(
+            query=query,
+            context=context,
+            provider="gemini",
+            force_concise=force_concise,
+        )
         gen_config_kwargs = dict(
             system_instruction=effective_instruct,
             temperature=settings.TEMPERATURE,
-            max_output_tokens=settings.MAX_TOKENS,
+            max_output_tokens=output_budget,
             response_mime_type="application/json",
         )
-        if "2.5" in model_name or "flash" in model_name:
+        if _supports_gemini_25_thinking_budget(model_name):
             gen_config_kwargs["thinking_config"] = types.ThinkingConfig(
                 thinking_budget=settings.GEMINI_THINKING_BUDGET
             )
 
-        backoff_delays = [1, 2, 4]
+        backoff_delays = [2 ** attempt for attempt in range(settings.LLM_TRANSIENT_RETRIES)]
         max_attempts = len(backoff_delays) + 1
         for attempt in range(max_attempts):
             try:
@@ -159,6 +268,7 @@ Quy tắc:
                     config=types.GenerateContentConfig(**gen_config_kwargs),
                 )
 
+                _log_gemini_usage(response, model_name, output_budget)
                 candidate = response.candidates[0] if response.candidates else None
                 finish_reason = str(getattr(candidate, "finish_reason", "")) if candidate else ""
                 was_truncated = "MAX_TOKENS" in finish_reason
@@ -191,17 +301,21 @@ Quy tắc:
                         return repaired
                     raise
             except Exception as e:
-                err_str = str(e).lower()
-                is_429 = "429" in err_str or "resource_exhausted" in err_str or "too many requests" in err_str
-                if is_429 and attempt < len(backoff_delays):
-                    delay = backoff_delays[attempt]
+                # Không tự retry 429 ở tầng ứng dụng. SDK Google đã có backoff; nếu
+                # vẫn nhận 429 thì thường là quota theo phút/ngày, retry dồn dập chỉ
+                # làm tình hình tệ hơn. Đẩy lỗi ra ngoài để chuyển model/provider.
+                if _is_rate_limit_error(e):
+                    app_logger.warning(f"Gemini quota/rate limit ({model_name}): {e}")
+                    raise
+                if _is_transient_server_error(e) and attempt < len(backoff_delays):
+                    delay = backoff_delays[attempt] + random.uniform(0.0, 0.5)
                     app_logger.warning(
-                        f"Gemini API 429 (Attempt {attempt+1}/{max_attempts}). "
-                        f"Retrying in {delay}s..."
+                        f"Gemini lỗi tạm thời (Attempt {attempt+1}/{max_attempts}); "
+                        f"retry sau {delay:.2f}s: {e}"
                     )
                     time.sleep(delay)
                     continue
-                raise e
+                raise
 
     def _call_groq(target_key, model_name):
         import requests
@@ -218,15 +332,24 @@ Quy tắc:
                 {"role": "user", "content": prompt}
             ],
             "temperature": settings.TEMPERATURE,
-            "max_completion_tokens": settings.MAX_TOKENS,
+            "max_completion_tokens": _select_output_budget(
+                query=query,
+                context=context,
+                provider="groq",
+                force_concise=False,
+            ),
             "response_format": {"type": "json_object"}
         }
-        if "qwen" in model_name.lower() or "gpt-oss" in model_name.lower():
+        model_lower = model_name.lower()
+        if "qwen/qwen3.6" in model_lower:
+            payload["reasoning_format"] = "hidden"
+            payload["reasoning_effort"] = "none"
+        elif "qwen" in model_lower:
             payload["reasoning_format"] = "hidden"
             
         url = "https://api.groq.com/openai/v1/chat/completions"
         
-        backoff_delays = [1, 2, 4]
+        backoff_delays = [2 ** attempt for attempt in range(settings.LLM_TRANSIENT_RETRIES)]
         max_attempts = len(backoff_delays) + 1
         for attempt in range(max_attempts):
             try:
@@ -240,24 +363,23 @@ Quy tắc:
                     raw = raw.split("```")[1].split("```")[0].strip()
                 return json.loads(raw)
             except Exception as e:
-                is_429 = False
-                if isinstance(e, requests.exceptions.HTTPError):
-                    is_429 = (e.response.status_code == 429)
-                else:
-                    is_429 = "429" in str(e) or "too many requests" in str(e).lower()
-                
-                if is_429 and attempt < len(backoff_delays):
-                    delay = backoff_delays[attempt]
+                if _is_rate_limit_error(e):
+                    app_logger.warning(f"Groq quota/rate limit ({model_name}): {e}")
+                    raise
+                if _is_transient_server_error(e) and attempt < len(backoff_delays):
+                    delay = backoff_delays[attempt] + random.uniform(0.0, 0.5)
                     app_logger.warning(
-                        f"Groq API 429 (Attempt {attempt+1}/{max_attempts}). "
-                        f"Retrying in {delay}s..."
+                        f"Groq lỗi tạm thời (Attempt {attempt+1}/{max_attempts}); "
+                        f"retry sau {delay:.2f}s: {e}"
                     )
                     time.sleep(delay)
                     continue
-                raise e
+                raise
 
     def _call_groq_with_fallback_keys(keys: list, model_name: str):
         """Thử lần lượt các key trong danh sách cho đến khi thành công."""
+        if not keys:
+            raise RuntimeError(f"Không có API key Groq khả dụng cho model {model_name}.")
         last_err = None
         for i, key in enumerate(keys):
             try:
