@@ -1,17 +1,18 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { sendFeedback } from '../api';
 
-export default function FeedbackButtons({ messageId, accentColor, question, answer }) {
-  const [feedback, setFeedback]   = useState(null);
+export default function FeedbackButtons({ messageId, sessionId, ownerToken, accentColor }) {
+  const [feedback, setFeedback] = useState(null);
   const [showInput, setShowInput] = useState(false);
-  const [note, setNote]           = useState('');
+  const [note, setNote] = useState('');
+  const [consentNote, setConsentNote] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
   const handleLike = async () => {
     if (submitted) return;
     setFeedback('like');
     setSubmitted(true);
-    if (messageId) await sendFeedback(messageId, 'like', '', question, answer);
+    await sendFeedback({ sessionId, ownerToken, messageId, rating: 'like', consentStoreNote: false });
   };
 
   const handleDislikeClick = () => {
@@ -23,13 +24,20 @@ export default function FeedbackButtons({ messageId, accentColor, question, answ
   const submitDislikeNote = async () => {
     setShowInput(false);
     setSubmitted(true);
-    if (messageId) await sendFeedback(messageId, 'dislike', note, question, answer);
+    await sendFeedback({
+      sessionId,
+      ownerToken,
+      messageId,
+      rating: 'dislike',
+      consentStoreNote: consentNote,
+      note: consentNote ? note : '',
+    });
   };
 
   if (submitted && !showInput) {
     return (
       <div style={{ fontSize: 12, color: '#9ca3af', marginTop: 8, marginLeft: 2, fontStyle: 'italic' }}>
-        Cảm ơn bạn đã góp ý!
+        Cảm ơn bạn đã đánh giá! (Chỉ lưu xếp hạng ẩn danh; không lưu câu hỏi/trả lời gốc.)
       </div>
     );
   }
@@ -37,76 +45,41 @@ export default function FeedbackButtons({ messageId, accentColor, question, answ
   return (
     <div style={{ marginTop: 8, marginLeft: 2 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <TextButton
-          onClick={handleLike}
-          active={feedback === 'like'}
-          activeColor={accentColor}
-          title="Câu trả lời hữu ích"
-          label="Hữu ích"
-        />
-        <TextButton
-          onClick={handleDislikeClick}
-          active={feedback === 'dislike'}
-          activeColor="#ef4444"
-          hoverColor="#ef4444"
-          title="Chưa chính xác"
-          label="Chưa đúng"
-        />
+        <button onClick={handleLike} style={{
+          background: 'transparent', border: `1px solid ${feedback === 'like' ? accentColor : '#9ca3af'}60`,
+          cursor: 'pointer', color: feedback === 'like' ? accentColor : '#9ca3af',
+          padding: '3px 10px', borderRadius: 6, fontSize: 12, fontFamily: 'inherit',
+        }}>Hữu ích</button>
+        <button onClick={handleDislikeClick} style={{
+          background: 'transparent', border: `1px solid ${feedback === 'dislike' ? '#ef4444' : '#9ca3af'}60`,
+          cursor: 'pointer', color: feedback === 'dislike' ? '#ef4444' : '#9ca3af',
+          padding: '3px 10px', borderRadius: 6, fontSize: 12, fontFamily: 'inherit',
+        }}>Chưa đúng</button>
       </div>
 
       {showInput && (
-        <div style={{
-          marginTop: 10, display: 'flex', alignItems: 'center', gap: 8,
-          background: 'rgba(254,226,226,0.5)', padding: '6px 10px',
-          borderRadius: 12, border: '1px solid #fecaca',
-          maxWidth: 360, animation: 'fadeUp .2s both',
-        }}>
-          <input
-            type="text"
-            placeholder="Cho bot biết lý do chưa đúng nhé..."
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && submitDislikeNote()}
-            autoFocus
-            style={{
-              flex: 1, background: 'transparent', border: 'none', outline: 'none',
-              fontSize: 13, color: '#374151', fontFamily: 'inherit',
-            }}
-          />
-          <button
-            onClick={submitDislikeNote}
-            style={{
-              padding: '5px 10px', borderRadius: 8, border: 'none',
-              background: '#f87171', color: '#fff', cursor: 'pointer',
-              fontSize: 12, fontWeight: 600, fontFamily: 'inherit',
-              transition: 'background .15s',
-            }}
-          >
-            Gửi
-          </button>
+        <div style={{ marginTop: 10, padding: '8px 10px', borderRadius: 10, border: '1px solid #fecaca', maxWidth: 400 }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: '#9ca3af', marginBottom: 6 }}>
+            <input type="checkbox" checked={consentNote} onChange={(e) => setConsentNote(e.target.checked)} />
+            Tôi đồng ý gửi ghi chú ngắn (được ẩn danh, tối đa 300 ký tự)
+          </label>
+          {consentNote && (
+            <input
+              type="text"
+              maxLength={300}
+              placeholder="Ghi chú ngắn (không nhập thông tin cá nhân)..."
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && submitDislikeNote()}
+              style={{ width: '100%', padding: '5px 8px', borderRadius: 6, border: '1px solid #475569', background: 'transparent', color: 'inherit', fontSize: 12.5, marginBottom: 6 }}
+            />
+          )}
+          <button onClick={submitDislikeNote} style={{
+            padding: '5px 12px', borderRadius: 8, border: 'none',
+            background: '#f87171', color: '#fff', cursor: 'pointer', fontSize: 12, fontWeight: 600,
+          }}>Gửi đánh giá</button>
         </div>
       )}
     </div>
-  );
-}
-
-function TextButton({ label, onClick, active, activeColor, hoverColor, title }) {
-  const [hovered, setHovered] = useState(false);
-  const color = active ? activeColor : hovered ? (hoverColor || activeColor) : '#9ca3af';
-  return (
-    <button
-      onClick={onClick}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      title={title}
-      style={{
-        background: 'transparent', border: `1px solid ${color}60`,
-        cursor: 'pointer', color, padding: '3px 10px',
-        borderRadius: 6, fontSize: 12, fontFamily: 'inherit',
-        transition: 'all .15s',
-      }}
-    >
-      {label}
-    </button>
   );
 }

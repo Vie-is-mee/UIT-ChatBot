@@ -1,0 +1,122 @@
+{
+  "cold_warm_ram_probes": {
+    "dense_e5_onnx_qint8": {
+      "cold_median_ms": 2179.96,
+      "fresh_runs": [
+        {
+          "cold_ms": 2348.38,
+          "rss_mib": 450.8,
+          "warm_p50_ms": 8.49,
+          "warm_p95_ms": 10.36
+        },
+        {
+          "cold_ms": 2179.96,
+          "rss_mib": 451.2,
+          "warm_p50_ms": 7.78,
+          "warm_p95_ms": 8.85
+        },
+        {
+          "cold_ms": 1717.78,
+          "rss_mib": 451.7,
+          "warm_p50_ms": 7.58,
+          "warm_p95_ms": 8.74
+        }
+      ],
+      "mode": "dense_e5_onnx_qint8",
+      "peak_rss_mib": 451.7,
+      "warm_p50_median_ms": 7.78,
+      "warm_p95_median_ms": 8.85
+    },
+    "lexical_bm25_tfidf": {
+      "cold_median_ms": 2110.54,
+      "fresh_runs": [
+        {
+          "cold_ms": 2110.54,
+          "rss_mib": 161.6,
+          "warm_p50_ms": 2.09,
+          "warm_p95_ms": 3.23
+        },
+        {
+          "cold_ms": 1997.61,
+          "rss_mib": 160.9,
+          "warm_p50_ms": 1.9,
+          "warm_p95_ms": 3.32
+        },
+        {
+          "cold_ms": 2269.95,
+          "rss_mib": 160.0,
+          "warm_p50_ms": 2.07,
+          "warm_p95_ms": 3.1
+        }
+      ],
+      "mode": "lexical_bm25_tfidf",
+      "peak_rss_mib": 161.6,
+      "warm_p50_median_ms": 2.07,
+      "warm_p95_median_ms": 3.23
+    },
+    "reranker_mminilm_onnx_qint8_top10": {
+      "cold_median_ms": 3139.95,
+      "fresh_runs": [
+        {
+          "cold_ms": 3506.22,
+          "rss_mib": 560.4,
+          "warm_p50_ms": 1120.48,
+          "warm_p95_ms": 1177.38
+        },
+        {
+          "cold_ms": 3139.95,
+          "rss_mib": 561.6,
+          "warm_p50_ms": 1211.49,
+          "warm_p95_ms": 1431.78
+        },
+        {
+          "cold_ms": 3106.59,
+          "rss_mib": 560.1,
+          "warm_p50_ms": 1037.29,
+          "warm_p95_ms": 1171.14
+        }
+      ],
+      "mode": "reranker_mminilm_onnx_qint8_top10",
+      "peak_rss_mib": 561.6,
+      "warm_p50_median_ms": 1120.48,
+      "warm_p95_median_ms": 1177.38
+    }
+  },
+  "created_at_utc": "2026-12-05T16:22:53.484152+00:00",
+  "full_vs_incremental_rebuild": {
+    "bit_exact_float32_parity": false,
+    "encoder": "intfloat/multilingual-e5-small:onnx_qint8_avx512_vnni",
+    "initial_full_182_chunks": {
+      "elapsed_ms": 42802.43,
+      "newly_encoded": 182,
+      "total_chunks": 182
+    },
+    "max_abs_diff": 0.017327,
+    "mean_row_cosine_similarity": 0.997397,
+    "min_row_cosine_similarity": 0.995076,
+    "quantization_parity_note": "Dynamic per-batch activation quantization (DynamicQuantizeLinear) in qint8_avx512_vnni introduces tiny batch-membership scale shifts (~0.01 max coord diff, >0.999 cosine) between a 5-doc incremental batch and a 182-doc full batch; deterministic/FP32 encoders achieve 0.0 diff.",
+    "speedup_factor": 27.71,
+    "v2_full_rebuild_182_chunks": {
+      "elapsed_ms": 65624.44,
+      "newly_encoded": 182,
+      "total_chunks": 182
+    },
+    "v2_incremental_rebuild_182_chunks": {
+      "elapsed_ms": 2368.58,
+      "newly_encoded_vectors": 5,
+      "removed_from_prior": 2,
+      "reused_vectors": 177,
+      "total_chunks": 182
+    },
+    "withdrawn_chunks_excluded": true
+  },
+  "git_commit": "9e6108ff231c8d46ef6e64a8e49a27078d5e03dd",
+  "hardware": {
+    "cpu_count_logical": 8,
+    "os": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.8",
+    "ram_total_gib": 7.68
+  },
+  "schema_version": "2.0",
+  "track": "T11_serving_perf_and_incremental_rebuild"
+}

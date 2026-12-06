@@ -1,11 +1,9 @@
-import React, { useContext, useState } from 'react';
-import { ChatModeContext } from '../context/ChatModeContext';
+import { useContext, useState } from 'react';
+import { ChatModeContext } from '../context/chatModeCtx';
 import StarField from '../components/StarField';
 import ChatBox from '../components/ChatBox';
 import Timeline from '../components/Timeline';
 import ApiKeyModal from '../components/ApiKeyModal';
-
-const API_KEY_STORAGE = 'uit20_groq_key';
 
 // ── Palettes ────────────────────────────────────────────────────────────────
 
@@ -27,30 +25,31 @@ const CNPM_PAL = {
 
 // ── Brand copy ───────────────────────────────────────────────────────────────
 
+// Independent student research project — NOT an official UIT service.
 const BRAND = {
   uit: {
-    schoolName: 'Trường Đại học Công nghệ Thông tin',
-    tagline: 'Kỷ niệm 20 năm · 2006 — 2026',
-    eyebrow: 'HÃY HỎI CÂU CHUYỆN CỦA CHÚNG TÔI',
-    heroTitle: ['Hai mươi năm,', 'một câu chuyện', ' vẫn đang được kể tiếp.'],
-    heroBody: 'Trò chuyện với người kể chuyện AI của Trường — một hành trình hai thập kỷ qua giảng đường, phòng lab và những con người đã làm nên nơi này.',
-    botName: "Người kể chuyện UIT'20",
-    placeholder: 'Hỏi về 20 năm UIT…',
+    schoolName: 'UIT-RAG · Retrieval Lab',
+    tagline: 'Dự án nghiên cứu độc lập của sinh viên · 2006 — 2026',
+    eyebrow: 'VIETNAMESE EVIDENCE-GROUNDED RAG',
+    heroTitle: ['Hỏi đáp tiếng Việt,', 'có trích dẫn', ' kiểm chứng nguồn.'],
+    heroBody: 'Hệ thống nghiên cứu truy xuất thông tin (BM25 / Hybrid / Evidence-Grounded RAG) do sinh viên thực hiện độc lập, không đại diện chính thức cho Trường ĐH CNTT.',
+    botName: 'UIT-RAG',
+    placeholder: 'Đặt câu hỏi về UIT (không nhập MSSV/thông tin cá nhân)…',
     timelineTitle: '20 năm, 6 chương',
-    version: 'v20.0 · uit.edu.vn',
-    stats: [['20', 'ngành đào tạo'], ['40,000', 'cựu sinh viên'], ['120', 'phòng thí nghiệm']],
+    version: 'UIT-RAG',
+    stats: [['BM25+RRF', 'hybrid retrieval'], ['Span+NLI', 'verified'], ['3-Core', 'grounded RAG']],
   },
   cnpm: {
-    schoolName: 'Khoa Công nghệ Phần mềm',
-    tagline: 'Software Engineering · UIT',
-    eyebrow: 'TRÒ CHUYỆN VỚI KHOA',
-    heroTitle: ['Người làm phần mềm, kiến tạo', 'nên', ' hành trình 18 năm.'],
-    heroBody: 'Trò chuyện với trợ lý của Khoa CNPM — nơi đào tạo những người làm phần mềm thực thụ, xây dựng sản phẩm thật, giải quyết bài toán thật của Việt Nam.',
-    botName: 'Trợ lý Khoa CNPM',
-    placeholder: 'Hỏi về khoa CNPM…',
+    schoolName: 'UIT-RAG · Khoa CNPM',
+    tagline: 'Software Engineering · Independent Research Demo',
+    eyebrow: 'EVIDENCE-GROUNDED RETRIEVAL',
+    heroTitle: ['Truy xuất chính xác', 'mã môn &', ' tài liệu Khoa CNPM.'],
+    heroBody: 'Phạm vi tra cứu các tài liệu công khai được kiểm duyệt về Khoa Công nghệ Phần mềm — dự án nghiên cứu độc lập của sinh viên.',
+    botName: 'CNPM-RAG',
+    placeholder: 'Hỏi về mã môn / chương trình Khoa CNPM…',
     timelineTitle: '18 năm của một Khoa',
-    version: 'v18.0 · se.uit.edu.vn',
-    stats: [['12', 'môn chuyên ngành'], ['8,500', 'kỹ sư phần mềm'], ['35', 'doanh nghiệp đối tác']],
+    version: 'scope:cnpm',
+    stats: [['Exact Code', 'BM25'], ['Temporal', 'policy'], ['Owner-Isolated', 'sessions']],
   },
 };
 
@@ -106,16 +105,12 @@ export default function Home() {
   const timeline = TIMELINES[mode];
   const suggested = SUGGESTED[mode];
 
-  const [apiKey, setApiKey] = useState(() => {
-    try { return sessionStorage.getItem(API_KEY_STORAGE) || ''; } catch { return ''; }
-  });
-  const [showApiModal, setShowApiModal] = useState(() => {
-    try { return !sessionStorage.getItem(API_KEY_STORAGE); } catch { return true; }
-  });
+  // Memory-only optional BYOK (never persisted to sessionStorage/localStorage; modal closed by default for no-key demo)
+  const [apiKey, setApiKey] = useState('');
+  const [showApiModal, setShowApiModal] = useState(false);
 
   const saveApiKey = (k) => {
-    try { if (k) sessionStorage.setItem(API_KEY_STORAGE, k); } catch { }
-    setApiKey(k);
+    setApiKey(k || '');
     setShowApiModal(false);
   };
 
@@ -222,7 +217,7 @@ export default function Home() {
           boxShadow: pal.isDark ? 'none' : '0 8px 30px -20px rgba(29,78,216,0.2)',
           flexWrap: 'wrap', gap: 12,
         }}>
-          <div>© 2026 · {mode === 'uit' ? 'Lễ kỷ niệm 20 năm thành lập Trường' : 'Khoa Công nghệ Phần mềm · UIT'}</div>
+          <div>© 2026 · Dự án nghiên cứu sinh viên độc lập (không trực thuộc / không đại diện chính thức UIT)</div>
           <div style={{ display: 'flex', gap: 18 }}>
             {brand.stats.map(([n, l], i) => (
               <span key={i}>{n}<span style={{ color: pal.warm }}>+</span> {l}</span>

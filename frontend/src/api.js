@@ -1,102 +1,174 @@
-import axios from 'axios';
+import { SseStreamParser } from './lib/sseParser';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api/v1';
+const DEFAULT_BASE = 'http://127.0.0.1:8000';
+const RAW_API = import.meta.env.VITE_API_URL || `${DEFAULT_BASE}/api/v2`;
+const API_V2_URL = RAW_API.replace(/\/api\/v1\/?$/, '/api/v2').replace(/\/$/, '');
 
-export const sendChatMessage = async (message, scope = 'auto', isFirstMessage = true, sessionId = null, apiKey = '') => {
+function authHeaders(ownerToken, apiKey = '') {
+  const headers = { 'Content-Type': 'application/json' };
+  if (ownerToken) headers['X-Owner-Token'] = ownerToken;
+  if (apiKey) headers['X-API-Key'] = apiKey;
+  return headers;
+}
+
+export async function createServerSession() {
+  const response = await fetch(`${API_V2_URL}/sessions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+  });
+  if (!response.ok) {
+    throw new Error(`Cannot initialize session (HTTP ${response.status})`);
+  }
+  return response.json(); // { session_id, owner_token, revision, expires_at_utc }
+}
+
+export async function deleteServerSession(sessionId, ownerToken) {
+  if (!sessionId || !ownerToken) return;
   try {
-    const payload = { message, scope, is_first_message: isFirstMessage };
-    if (sessionId) payload.session_id = sessionId;
-    const headers = {};
-    if (apiKey) headers['X-API-Key'] = apiKey;
-    const response = await axios.post(`${API_URL}/chat`, payload, { headers });
-    return response.data;
-  } catch (error) {
-    console.error('Lỗi gọi API:', error);
+    await fetch(`${API_V2_URL}/sessions/${encodeURIComponent(sessionId)}`, {
+      method: 'DELETE',
+      headers: authHeaders(ownerToken),
+      credentials: 'include',
+    });
+  } catch {
+    // best-effort cleanup
+  }
+}
+
+export async function cancelServerTurn(turnId, ownerToken) {
+  if (!turnId || !ownerToken) return null;
+  try {
+    const response = await fetch(`${API_V2_URL}/turns/${encodeURIComponent(turnId)}/cancel`, {
+      method: 'POST',
+      headers: authHeaders(ownerToken),
+      credentials: 'include',
+    });
+    if (!response.ok) return null;
+    return response.json();
+  } catch {
     return null;
   }
-};
+}
 
 /**
- * Streaming chat — đọc SSE từ /chat/stream
- * Callbacks: onThinking(stage, message), onToken(text), onDone(data), onError(msg)
+ * Streaming chat via /api/v2/chat/stream with strict SSE protocol validation.
  */
-export const sendChatMessageStream = async (
+export async function sendChatMessageStream(
   message,
-  scope = 'auto',
-  isFirstMessage = true,
-  sessionId = null,
-  apiKey = '',
-  { onThinking, onToken, onDone, onError, signal } = {}
-) => {
-  const payload = { message, scope, is_first_message: isFirstMessage };
+  {
+    scope = 'auto',
+    sessionId = null,
+    ownerToken = null,
+    expectedRevision = null,
+    clientRequestId = null,
+    mode = 'normal',
+    apiKey = '',
+    signal,
+    onAccepted,
+    onStage,
+    onEvidence,
+    onUnit,
+    onDone,
+    onCancelled,
+    onError,
+  } = {}
+) {
+  const payload = {
+    message,
+    scope,
+    mode,
+  };
   if (sessionId) payload.session_id = sessionId;
+  if (clientRequestId) payload.client_request_id = clientRequestId;
+  if (expectedRevision !== null && expectedRevision !== undefined) {
+    payload.expected_revision = expectedRevision;
+  }
 
-  const headers = { 'Content-Type': 'application/json' };
-  if (apiKey) headers['X-API-Key'] = apiKey;
-
+  let reader = null;
   try {
-    const response = await fetch(`${API_URL}/chat/stream`, {
+    const response = await fetch(`${API_V2_URL}/chat/stream`, {
       method: 'POST',
-      headers,
+      headers: authHeaders(ownerToken, apiKey),
+      credentials: 'include',
       body: JSON.stringify(payload),
       signal,
     });
 
     if (!response.ok) {
-      onError?.(`Lỗi kết nối (HTTP ${response.status})`);
+      let detail = `Lỗi kết nối (HTTP ${response.status})`;
+      try {
+        const errBody = await response.json();
+        if (errBody?.detail?.message) detail = errBody.detail.message;
+        else if (typeof errBody?.detail === 'string') detail = errBody.detail;
+      } catch {
+        // fallback message
+      }
+      onError?.(detail, response.status);
       return;
     }
 
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
+    if (!response.body) {
+      onError?.('Trình duyệt không hỗ trợ đọc luồng dữ liệu.');
+      return;
+    }
+
+    reader = response.body.getReader();
+    const parser = new SseStreamParser({
+      onEvent: ({ type, payload: ev }) => {
+        if (type === 'accepted') onAccepted?.(ev);
+        else if (type === 'stage') onStage?.(ev);
+        else if (type === 'evidence') onEvidence?.(ev);
+        else if (type === 'unit') onUnit?.(ev);
+        else if (type === 'done') onDone?.(ev.response);
+        else if (type === 'cancelled') onCancelled?.(ev);
+        else if (type === 'error') onError?.(ev.message || 'Lỗi từ hệ thống');
+      },
+      onProtocolError: (err) => {
+        onError?.(`Lỗi giao thức SSE (${err.code})`);
+      },
+    });
 
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop() ?? ''; // giữ lại dòng chưa hoàn chỉnh
-
-      for (const line of lines) {
-        if (!line.startsWith('data: ')) continue;
-        try {
-          const data = JSON.parse(line.slice(6));
-          if (data.type === 'thinking') onThinking?.(data.stage, data.message);
-          else if (data.type === 'token')   onToken?.(data.text);
-          else if (data.type === 'done')    onDone?.(data);
-          else if (data.type === 'error')   onError?.(data.message);
-        } catch {
-          // bỏ qua dòng JSON không hợp lệ
-        }
-      }
+      parser.feedBytes(value);
     }
+    parser.finish();
   } catch (error) {
-    if (error.name === 'AbortError') return;
-    console.error('Lỗi stream API:', error);
-    onError?.(error.message || 'Lỗi kết nối');
+    if (error?.name === 'AbortError') return;
+    onError?.(error?.message || 'Lỗi kết nối');
+  } finally {
+    if (reader) {
+      try { await reader.cancel(); } catch { /* ignore */ }
+    }
   }
-};
+}
 
-export const sendFeedback = async (messageId, type, note = '', question = '', answer = '') => {
+export async function sendFeedback({
+  sessionId,
+  ownerToken,
+  messageId,
+  rating,
+  consentStoreNote = false,
+  note = '',
+}) {
+  if (!sessionId || !ownerToken || !messageId) return false;
   try {
-    await axios.post(`${API_URL}/feedback`, {
-      message_id: messageId,
-      feedback_type: type,
-      user_note: note,
-      question,
-      answer,
+    const response = await fetch(`${API_V2_URL}/feedback`, {
+      method: 'POST',
+      headers: authHeaders(ownerToken),
+      credentials: 'include',
+      body: JSON.stringify({
+        session_id: sessionId,
+        message_id: messageId,
+        rating,
+        consent_store_note: Boolean(consentStoreNote),
+        note: consentStoreNote ? String(note || '').slice(0, 300) : null,
+      }),
     });
-  } catch (error) {
-    console.error('Lỗi gửi feedback:', error);
+    return response.ok;
+  } catch {
+    return false;
   }
-};
-
-export const clearSession = async (sessionId) => {
-  try {
-    await axios.delete(`${API_URL}/session/${sessionId}`);
-  } catch (error) {
-    console.error('Lỗi xoá session:', error);
-  }
-};
+}

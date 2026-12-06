@@ -1,0 +1,26 @@
+{
+  "as_of_date": "2026-12-05",
+  "corpus_bundle": "legacy_official_v1",
+  "created_at_utc": "2026-12-05T15:29:19.748326+00:00",
+  "dataset_id": "uit_rag_bench_p1",
+  "files_sha256": {
+    "gold.jsonl": "87a90bef468ba9ea7895a2af01636be86d5bc7c50175161db8ac54f54207e377",
+    "qrels.jsonl": "4bb64c79e66bf779561d455e255a17e80fc7d008b430feb393eefc32105d0007",
+    "queries.jsonl": "bd18a12d7c26a2842e20735da289d8b8ebaece9ec92c5010e1d12e99a77974f0"
+  },
+  "schema_version": "2.0",
+  "stats": {
+    "author_role": "assistant_generated",
+    "dev_p1_families": 40,
+    "dev_p1_queries": 48,
+    "review_status": "single_review_provisional",
+    "rights_note": "Metadata/queries/qrels only; target corpus is frozen official UIT/CNPM snapshot (rights_status=limited).",
+    "test_p1_families": 40,
+    "test_p1_queries": 48,
+    "total_families": 80,
+    "total_queries": 96,
+    "zero_chunk_overlap_test_p1_vs_dev_p1": true,
+    "zero_chunk_overlap_test_p1_vs_p0_test": true
+  },
+  "track": "D1_domain_p1"
+}

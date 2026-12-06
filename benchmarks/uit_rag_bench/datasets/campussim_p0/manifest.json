@@ -1,0 +1,29 @@
+{
+  "as_of_default": "2026-12-05",
+  "corpus_version": "sha256:95e1033bb8f98d92c8db0864",
+  "creation_method": "deterministic_world_state_oracle",
+  "dataset_id": "campussim_rag_p0",
+  "dev_families": 16,
+  "dev_queries": 18,
+  "dev_test_family_overlap": 0,
+  "file_sha256": {
+    "corpus_chunks.jsonl": "ec8fa7fd30e059dbbc8e1e35ac062afb5ab8c7d8c0a470695eb582dd8e6a8fff",
+    "gold.jsonl": "15736269ecd9c31b3a7b0495d0812aa66cc41822dba893f2ab17c9f1ccc6717f",
+    "qrels.jsonl": "7ea5f7766aeaa0d72c1244f719a40f69e998c1feebbc70dda99c3e582f4a5ede",
+    "queries.jsonl": "8c9212edbb183434fe705d5dc936acf27bcbe254cd7e2a2fd3505239378945be",
+    "security_cases.jsonl": "9606d08a411ad25cfe52bd7c38ec091fa84000347e8e0d1baa4507f41c44bab4"
+  },
+  "frozen_at_utc": "2026-12-05T14:45:23.265642+00:00",
+  "license": "MIT (original fictional synthetic dataset)",
+  "num_corpus_chunks": 82,
+  "review_status": "synthetic_oracle_checked",
+  "revision": "1.0.0",
+  "rights_status": "allowed",
+  "schema_version": "2.0",
+  "security_cases": 16,
+  "seed": 20261205,
+  "test_families": 32,
+  "test_queries": 36,
+  "total_families": 48,
+  "total_queries": 54
+}

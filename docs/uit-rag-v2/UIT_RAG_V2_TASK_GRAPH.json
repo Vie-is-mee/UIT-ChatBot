@@ -1,0 +1,255 @@
+{
+  "schema_version": "1.0",
+  "project": "UIT-ChatBot V2 / Vietnamese Evidence-Grounded RAG & Retrieval Lab",
+  "created_at": "2026-12-05",
+  "updated_at": "2026-12-05",
+  "reference_commit": "9e6108ff231c8d46ef6e64a8e49a27078d5e03dd",
+  "spec": "UIT_RAG_V2_TECHNICAL_SPEC.md",
+  "master_prompt": "UIT_RAG_V2_AGENT_MASTER_PROMPT.md",
+  "execution_policy": {
+    "default_network": false,
+    "allow_paid_calls": false,
+    "allow_push_merge_deploy": false,
+    "preserve_baseline": true,
+    "gold_isolation": true,
+    "status_values": [
+      "PENDING",
+      "IN_PROGRESS",
+      "PASSED",
+      "PARTIAL",
+      "BLOCKED",
+      "FAILED",
+      "SKIPPED_WITH_REASON"
+    ],
+    "dependency_rule": "Required dependency must have accepted evidence for the relevant lane. A blocked optional provider/data lane may be excluded explicitly; never mark a gate fully passed if required security/correctness evidence is absent. Record ADR for scope changes. P1 after T07 accepted selected P0 profile; P2 after applicable P1 gates.",
+    "checkpoints": [
+      "PROGRESS.md",
+      "DECISIONS.md",
+      "AUDIT_REGISTER.md",
+      "runs/<run_id>/run_manifest.json"
+    ]
+  },
+  "tasks": [
+    {
+      "id": "T00",
+      "priority": "P0",
+      "gate": "G0",
+      "depends_on": [],
+      "title": "Inspect, protect, freeze",
+      "spec_section": "15 / T00",
+      "status": "PASSED",
+      "evidence": [
+        "runs/baseline_a0_freeze/run_manifest.json",
+        "docs/uit-rag-v2/AUDIT_REGISTER.md",
+        "docs/uit-rag-v2/DECISIONS.md",
+        "docs/uit-rag-v2/PROGRESS.md"
+      ]
+    },
+    {
+      "id": "T01",
+      "priority": "P0",
+      "gate": "G0",
+      "depends_on": ["T00"],
+      "title": "Baseline harness and offline regression",
+      "spec_section": "15 / T01",
+      "status": "PASSED",
+      "evidence": [
+        "backend/tests/conftest.py",
+        "backend/tests/test_baseline_regressions_t01.py",
+        "benchmarks/tests/test_metrics_handcalc.py",
+        "backend/requirements-core.txt",
+        "backend/requirements-dev.txt",
+        "runs/baseline_a0_freeze/run_manifest.json (A0=BLOCKED_NO_API_KEY)"
+      ]
+    },
+    {
+      "id": "T02",
+      "priority": "P0",
+      "gate": "G1",
+      "depends_on": ["T01"],
+      "title": "Correctness: cache, retrieval, embedding, lifecycle",
+      "spec_section": "15 / T02",
+      "status": "PASSED",
+      "evidence": [
+        "backend/tests/test_t02_correctness.py (11/11 passed)"
+      ]
+    },
+    {
+      "id": "T03",
+      "priority": "P0",
+      "gate": "G1",
+      "depends_on": ["T02"],
+      "title": "Session, API, streaming, security",
+      "spec_section": "15 / T03",
+      "status": "PARTIAL",
+      "evidence": [
+        "backend/tests/test_t03_security_streaming.py (5/5 passed)",
+        "backend/tests/test_redteam_audit.py (3/3 passed)",
+        "frontend/tests/frontend_protocol.test.mjs (4/4 passed)",
+        "frontend npm run lint (0 errors) & npm run build (vite build exit 0)"
+      ],
+      "blockers": [
+        "BLOCKED_NO_API_KEY: real provider-native stream trace requires approved Gemini/Groq key"
+      ]
+    },
+    {
+      "id": "T04",
+      "priority": "P0",
+      "gate": "G2",
+      "depends_on": ["T02"],
+      "title": "Corpus migration and immutable index",
+      "spec_section": "15 / T04",
+      "status": "PASSED",
+      "evidence": [
+        "configs/source_registry.yaml",
+        "backend/tests/test_t04_corpus_bundle.py (4/4 passed)",
+        "data/v2/bundles/legacy_official_v1/manifest.json",
+        "data/v2/ACTIVE_BUNDLE.json"
+      ]
+    },
+    {
+      "id": "T05",
+      "priority": "P0",
+      "gate": "G2",
+      "depends_on": ["T04"],
+      "title": "Retrieval baselines, dataset and scorer",
+      "spec_section": "15 / T05",
+      "status": "PASSED",
+      "evidence": [
+        "benchmarks/uit_rag_bench/datasets/campussim_p0/manifest.json",
+        "benchmarks/uit_rag_bench/datasets/uit_domain_pilot_p0/manifest.json",
+        "benchmarks/reports/p0_summary_dev.json",
+        "benchmarks/reports/p0_summary_test.json",
+        "benchmarks/reports/p1_retrieval_and_abstention_summary.json",
+        "benchmarks/tests/test_t05_campussim_oracle.py (3/3 passed)"
+      ]
+    },
+    {
+      "id": "T06",
+      "priority": "P0",
+      "gate": "G3",
+      "depends_on": ["T03", "T05"],
+      "title": "Grounded generation and temporal policy",
+      "spec_section": "15 / T06",
+      "status": "PARTIAL",
+      "evidence": [
+        "backend/tests/test_t06_grounded_temporal.py (3/3 passed; 0/16 security attacks)",
+        "runs/e2e_extractive_campussim_rag_p0_test/metrics.json",
+        "runs/e2e_extractive_uit_rag_bench_pilot_p0_test/metrics.json"
+      ],
+      "blockers": [
+        "BLOCKED_NO_API_KEY: real cloud LLM generation pilot G1-G5 requires approved API key"
+      ]
+    },
+    {
+      "id": "T07",
+      "priority": "P0",
+      "gate": "G4",
+      "depends_on": ["T06"],
+      "title": "Portfolio release slice",
+      "spec_section": "15 / T07",
+      "status": "PASSED",
+      "evidence": [
+        "README.md",
+        "docs/ARCHITECTURE.md",
+        "docs/DATASET_CARD.md",
+        "docs/MODEL_AND_INDEX_CARD.md",
+        "docs/BENCHMARK_REPORT.md",
+        "docs/SECURITY_AND_PRIVACY.md",
+        "docs/CV_EVIDENCE.md",
+        "docs/INTERVIEW_PREP.md",
+        ".github/workflows/ci.yml",
+        "runs/loadbench_extractive_p0/metrics.json"
+      ]
+    },
+    {
+      "id": "T08",
+      "priority": "P1",
+      "gate": "G5",
+      "depends_on": ["T04", "T05", "T07"],
+      "title": "Corpus expansion, annotation and external acquisition",
+      "spec_section": "15 / T08",
+      "status": "PARTIAL",
+      "evidence": [
+        "benchmarks/uit_rag_bench/domain_p1.py",
+        "benchmarks/uit_rag_bench/datasets/uit_rag_bench_p1/dataset_manifest.json (40 dev_p1 + 40 zero-overlap test_p1)",
+        "benchmarks/external/viequad_pilot.py (local-only gitignored mteb/VieQuADRetrieval @ 1700b6dc)",
+        "backend/app/storage/vector_cache.py",
+        "backend/tests/test_t08_t09_dense_incremental.py"
+      ],
+      "blockers": [
+        "PENDING_HUMAN_REVIEW: D1-P1 remains honestly tagged assistant_generated / single_review_provisional (not dual independent human annotation)"
+      ]
+    },
+    {
+      "id": "T09",
+      "priority": "P1",
+      "gate": "G5",
+      "depends_on": ["T05", "T08"],
+      "title": "Controlled retrieval/reranker study",
+      "spec_section": "15 / T09",
+      "status": "PASSED",
+      "evidence": [
+        "backend/app/rag/retrievers/dense.py (pinned ONNX INT8 multilingual-e5-small)",
+        "backend/app/rag/retrievers/reranker.py (pinned ONNX INT8 mmarco-mMiniLMv2)",
+        "benchmarks/uit_rag_bench/run_p1_suite.py",
+        "benchmarks/reports/p1_retrieval_and_abstention_summary.json",
+        "benchmarks/reports/p1_d3_viequad_summary.json",
+        "runs/d3_viequad_pilot_n200_qint8_avx512_vnni/run_manifest.json"
+      ]
+    },
+    {
+      "id": "T10",
+      "priority": "P1",
+      "gate": "G6",
+      "depends_on": ["T06", "T08", "T09"],
+      "title": "Temporal/citation RAG evaluation & calibrated abstention",
+      "spec_section": "15 / T10",
+      "status": "PARTIAL",
+      "evidence": [
+        "backend/app/rag/abstention.py",
+        "benchmarks/reports/p1_abstention_dev_calibration.json",
+        "runs/p1_t10_test_p1_before_p0_baseline/metrics.json",
+        "runs/p1_t10_test_p1_after_p1_balanced/metrics.json",
+        "runs/p1_t10_test_p1_after_p1_calibrated/metrics.json",
+        "runs/p1_t10_d2_campussim_test_p1_balanced/metrics.json"
+      ],
+      "blockers": [
+        "BLOCKED_NO_API_KEY: cloud generative LLM G1-G5 evaluation remains blocked"
+      ]
+    },
+    {
+      "id": "T11",
+      "priority": "P1",
+      "gate": "G6",
+      "depends_on": ["T03", "T06", "T09"],
+      "title": "Serving performance and optimization",
+      "spec_section": "15 / T11",
+      "status": "PASSED",
+      "evidence": [
+        "benchmarks/workloads/p1_perf_bench.py",
+        "runs/p1_perf_t11/run_manifest.json",
+        "benchmarks/reports/p1_perf_summary.json"
+      ]
+    },
+    {
+      "id": "T12",
+      "priority": "P2",
+      "gate": "G7",
+      "depends_on": ["T09", "T10"],
+      "title": "Diacritic recovery & free-only OpenRouter generative core (G2/G3/Security/TTFT)",
+      "spec_section": "15 / T12",
+      "status": "PASSED",
+      "evidence": [
+        "backend/app/rag/diacritics.py",
+        "backend/app/rag/providers/openrouter.py",
+        "backend/tests/test_p2_openrouter_diacritics.py",
+        "benchmarks/uit_rag_bench/run_p2_openrouter_suite.py",
+        "benchmarks/reports/p2_openrouter_summary.json",
+        "runs/p2_exp_a_diacritic_recovery.json",
+        "runs/p2_exp_c_security_16.json"
+      ]
+    },
+    {"id": "T13", "priority": "P2", "gate": "G7", "depends_on": ["T10", "T11", "T12"], "title": "Optional scale/deploy extension & verifier self-repair", "spec_section": "15 / T13", "status": "PENDING"}
+  ]
+}

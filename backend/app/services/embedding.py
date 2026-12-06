@@ -1,58 +1,62 @@
-"""
-embedding.py — Google Gemini Embedding Service
-"""
+"""Role-separated Gemini embedding service (fixes F04: explicit doc vs query roles, caching, no silent key fallback)."""
+from __future__ import annotations
+
+from typing import List, Optional, Sequence
+
+import numpy as np
 
 from app.config import settings
-from app.utils.logger import app_logger
+from app.core.contracts import PrivacyClass
+from app.rag.retrievers.dense import GeminiEmbedder
+from app.storage.cache import EmbeddingCache
 
-def _get_client(api_key: str = ""):
-    """Khởi tạo Gemini client với key tùy chọn."""
-    key = api_key or settings.GOOGLE_API_KEY
-    if not key:
-        raise RuntimeError("Không có API Key nào khả dụng.")
-    
-    from google import genai
-    from google.genai import types
-    return genai.Client(
+embedding_cache = EmbeddingCache(max_entries=2048, ttl_seconds=86400.0)
+
+
+def _resolve_gemini_embedder(api_key: str = "", client_factory=None) -> GeminiEmbedder:
+    key = api_key if api_key else settings.GOOGLE_API_KEY
+    return GeminiEmbedder(
         api_key=key,
-        http_options=types.HttpOptions(api_version="v1beta"),
+        model_id=settings.EMBEDDING_MODEL,
+        dim=3072,
+        cache=embedding_cache,
+        client_factory=client_factory,
     )
 
-def get_embedding(text: str, api_key: str = "") -> list:
-    """Tạo vector embedding, có hỗ trợ fallback nếu key lỗi."""
-    from google.genai import types
 
-    text = text.replace("\n", " ").strip()
-    if not text:
-        raise ValueError("Văn bản trống.")
+def embed_documents(
+    texts: Sequence[str],
+    *,
+    api_key: str = "",
+    client_factory=None,
+) -> np.ndarray:
+    """Embed corpus documents using RETRIEVAL_DOCUMENT task type."""
+    embedder = _resolve_gemini_embedder(api_key=api_key, client_factory=client_factory)
+    return embedder.embed_documents(texts)
 
-    # Nếu api_key là Groq key, đổi thành Server Google API Key cho Gemini embedding
-    gemini_key = api_key if (api_key and not api_key.startswith("gsk_")) else settings.GOOGLE_API_KEY
 
-    # Thử lần 1: Dùng key truyền vào (User Key) hoặc Server Key
-    try:
-        client = _get_client(gemini_key)
-        response = client.models.embed_content(
-            model=settings.EMBEDDING_MODEL,
-            contents=text,
-            config=types.EmbedContentConfig(task_type="RETRIEVAL_QUERY"),
-        )
-        return response.embeddings[0].values
-    except Exception as e:
-        # Nếu dùng User Key mà lỗi, thử lại lần 2 bằng Server Key (nếu khác nhau)
-        if gemini_key and gemini_key != settings.GOOGLE_API_KEY:
-            app_logger.warning(f"User API Key lỗi ({e}), đang thử lại bằng Server Key...")
-            try:
-                client = _get_client(settings.GOOGLE_API_KEY)
-                response = client.models.embed_content(
-                    model=settings.EMBEDDING_MODEL,
-                    contents=text,
-                    config=types.EmbedContentConfig(task_type="RETRIEVAL_QUERY"),
-                )
-                return response.embeddings[0].values
-            except Exception as e2:
-                app_logger.error(f"Cả 2 API Key đều lỗi: {e2}")
-                raise RuntimeError("Hệ thống AI hiện đang tạm ngưng do lỗi API Key.")
-        
-        app_logger.error(f"Lỗi Embedding: {e}")
-        raise RuntimeError(f"Không thể tạo embedding: {e}")
+def embed_query(
+    text: str,
+    *,
+    api_key: str = "",
+    privacy_class: PrivacyClass = PrivacyClass.PUBLIC_STATELESS,
+    client_factory=None,
+) -> np.ndarray:
+    """Embed search query using RETRIEVAL_QUERY task type."""
+    embedder = _resolve_gemini_embedder(api_key=api_key, client_factory=client_factory)
+    return embedder.embed_query(text, privacy_class=privacy_class)
+
+
+def get_embedding(
+    text: str,
+    api_key: str = "",
+    *,
+    role: str = "query",
+    client_factory=None,
+) -> List[float]:
+    """Backward-compatible helper enforcing explicit role ('query' | 'document')."""
+    if role == "document":
+        return embed_documents([text], api_key=api_key, client_factory=client_factory)[0].tolist()
+    if role == "query":
+        return embed_query(text, api_key=api_key, client_factory=client_factory).tolist()
+    raise ValueError(f"Unsupported embedding role: {role!r}. Expected 'query' or 'document'.")

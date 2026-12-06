@@ -1,0 +1,112 @@
+schema_version: "2.0"
+updated_at: "2026-12-05"
+notes: >
+  Official UIT and VNUHCM domains observed in the frozen legacy corpus carry
+  rights_status=limited (local evaluation/demo only) until explicit owner
+  redistribution clearance. Non-official Google Docs and community sites are
+  strictly quarantined (rights_status=unknown). Synthetic CampusSim fixtures
+  under example.invalid are approved for public CI and portfolio release.
+
+defaults:
+  live_fetch_enabled: false
+  max_bytes: 2097152
+  timeout_seconds: 8
+  max_redirects: 3
+  allowed_mime:
+    - text/html
+    - text/plain
+    - application/xhtml+xml
+
+sources:
+  - source_id: uit-main
+    hosts: ["www.uit.edu.vn", "uit.edu.vn", "en.uit.edu.vn"]
+    source_kind: official_public
+    publisher: "University of Information Technology (VNU-HCM)"
+    authority_tier: 2
+    scope: ["uit"]
+    rights_status: limited
+    license_ref: "institutional_public_website_pending_owner_review"
+    fetch_policy: offline_only
+    owner_review_status: approved_local
+
+  - source_id: uit-daa
+    hosts: ["daa.uit.edu.vn"]
+    source_kind: official_public
+    publisher: "UIT Office of Academic Affairs (DAA)"
+    authority_tier: 1
+    scope: ["uit", "cnpm"]
+    rights_status: limited
+    license_ref: "institutional_academic_regulations_pending_owner_review"
+    fetch_policy: offline_only
+    owner_review_status: approved_local
+
+  - source_id: uit-tuyensinh
+    hosts: ["tuyensinh.uit.edu.vn"]
+    source_kind: official_public
+    publisher: "UIT Admissions Portal"
+    authority_tier: 1
+    scope: ["uit"]
+    rights_status: limited
+    license_ref: "institutional_admissions_pending_owner_review"
+    fetch_policy: offline_only
+    owner_review_status: approved_local
+
+  - source_id: uit-se
+    hosts: ["se.uit.edu.vn", "cnpm.uit.edu.vn"]
+    source_kind: official_public
+    publisher: "UIT Faculty of Software Engineering (CNPM)"
+    authority_tier: 1
+    scope: ["cnpm"]
+    rights_status: limited
+    license_ref: "institutional_faculty_website_pending_owner_review"
+    fetch_policy: offline_only
+    owner_review_status: approved_local
+
+  - source_id: uit-subdomains
+    hosts:
+      - "ctsv.uit.edu.vn"
+      - "oep.uit.edu.vn"
+      - "student.uit.edu.vn"
+      - "httt.uit.edu.vn"
+      - "inseclab.uit.edu.vn"
+      - "nc.uit.edu.vn"
+      - "alumni.uit.edu.vn"
+      - "dsc.uit.edu.vn"
+    source_kind: official_public
+    publisher: "UIT Official Subdomains & Research Labs"
+    authority_tier: 2
+    scope: ["uit"]
+    rights_status: limited
+    license_ref: "institutional_subdomain_pending_owner_review"
+    fetch_policy: offline_only
+    owner_review_status: approved_local
+
+  - source_id: vnuhcm-official
+    hosts: ["vnuhcm.edu.vn", "www.vnuhcm.edu.vn"]
+    source_kind: official_public
+    publisher: "Vietnam National University Ho Chi Minh City"
+    authority_tier: 2
+    scope: ["uit"]
+    rights_status: limited
+    license_ref: "institutional_vnuhcm_pending_owner_review"
+    fetch_policy: offline_only
+    owner_review_status: approved_local
+
+  - source_id: campussim-synthetic
+    hosts: ["example.invalid"]
+    source_kind: synthetic
+    publisher: "CampusSim-RAG Synthetic Oracle Generator"
+    authority_tier: 1
+    scope: ["uit", "cnpm"]
+    rights_status: allowed
+    license_ref: "MIT (original synthetic fixture)"
+    fetch_policy: offline_only
+    owner_review_status: approved_public
+
+quarantined_hosts:
+  - host: "docs.google.com"
+    reason: "unverified_third_party_google_doc"
+  - host: "iuoss.com"
+    reason: "non_official_third_party_domain"
+  - host: "www.bhtcnpm.com"
+    reason: "non_official_student_community_site"

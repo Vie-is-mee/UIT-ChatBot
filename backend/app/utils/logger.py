@@ -1,9 +1,13 @@
+"""Structured, secret-redacting logger for UIT-ChatBot V2."""
+from __future__ import annotations
+
 import logging
-import sys
 import os
+import sys
 from logging.handlers import RotatingFileHandler
 
-# Đảm bảo console ghi log bằng UTF-8 trên Windows để tránh UnicodeEncodeError
+from app.core.redaction import redact_text
+
 if hasattr(sys.stdout, "reconfigure"):
     try:
         sys.stdout.reconfigure(encoding="utf-8")
@@ -15,39 +19,54 @@ if hasattr(sys.stderr, "reconfigure"):
     except Exception:
         pass
 
+
+class _RedactingFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            msg = record.getMessage()
+            record.msg = redact_text(msg)
+            record.args = ()
+        except Exception:
+            pass
+        return True
+
+
 def setup_logger(name: str) -> logging.Logger:
-    """
-    Khởi tạo và cấu hình Logger chuẩn.
-    Ghi log ra cả Console (màn hình) và File (để debug sau này).
-    """
     logger = logging.getLogger(name)
-    
-    # Nếu logger đã được cấu hình rồi thì không cấu hình lại tránh duplicate log
     if logger.hasHandlers():
         return logger
 
     logger.setLevel(logging.INFO)
+    logger.addFilter(_RedactingFilter())
 
-    # Định dạng Log: [Thời gian] -[Tên module] - [Cấp độ] - Nội dung
     formatter = logging.Formatter(
         "%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-        datefmt="%Y-%m-%d %H:%M:%S"
+        datefmt="%Y-%m-%d %H:%M:%S",
     )
 
-    # 1. Handler in ra Console
     console_handler = logging.StreamHandler(sys.stdout)
     console_handler.setFormatter(formatter)
     logger.addHandler(console_handler)
 
-    # 2. Handler ghi ra File (Tạo file log tự động xoay vòng nếu dung lượng quá lớn)
-    os.makedirs("logs", exist_ok=True)
-    file_handler = RotatingFileHandler(
-        "logs/app.log", maxBytes=5*1024*1024, backupCount=3, encoding="utf-8"
-    )
-    file_handler.setFormatter(formatter)
-    logger.addHandler(file_handler)
+    if not os.environ.get("PYTEST_CURRENT_TEST"):
+        log_dir = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+            "logs",
+        )
+        try:
+            os.makedirs(log_dir, exist_ok=True)
+            file_handler = RotatingFileHandler(
+                os.path.join(log_dir, "app.log"),
+                maxBytes=5 * 1024 * 1024,
+                backupCount=3,
+                encoding="utf-8",
+            )
+            file_handler.setFormatter(formatter)
+            logger.addHandler(file_handler)
+        except OSError:
+            pass
 
     return logger
 
-# Khởi tạo một logger mặc định cho ứng dụng
+
 app_logger = setup_logger("uit_chatbot")

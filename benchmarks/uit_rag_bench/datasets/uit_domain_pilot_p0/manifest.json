@@ -1,0 +1,24 @@
+{
+  "author_type": "assistant_generated",
+  "dataset_id": "uit_rag_bench_pilot_p0",
+  "dev_families": 24,
+  "dev_queries": 28,
+  "dev_test_family_overlap": 0,
+  "file_sha256": {
+    "gold.jsonl": "9e39382084bcd0c6073d427b8d01e9fa8682a93ef23f45381dba0431fee72c94",
+    "qrels.jsonl": "ace1824514a8004e11e83dcf131cad4624c3a3ce5d0915f88c7a368372160d95",
+    "queries.jsonl": "523f93d9662589223656dd30a34649fb1244b562e2fc624c9f5e8a7a44779a75"
+  },
+  "frozen_at_utc": "2026-12-05T14:45:25.673979+00:00",
+  "limitations": "Queries and qrels were authored from the 182 official-domain frozen legacy chunks before candidate evaluation, with single provisional review (not independent dual human review). Not comparable to external leaderboards.",
+  "num_eligible_corpus_chunks": 182,
+  "review_status": "single_review_provisional",
+  "revision": "1.0.0",
+  "rights_status": "limited_local_pending_owner_review",
+  "schema_version": "2.0",
+  "test_families": 36,
+  "test_queries": 42,
+  "total_families": 60,
+  "total_queries": 70,
+  "unanswerable_or_ambiguous_families": 12
+}
