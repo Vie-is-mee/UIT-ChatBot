@@ -34,7 +34,7 @@ function ApiKeyModalDialog({ pal, onSave, initialKey }) {
       }}>
         <div style={{ padding: '22px 26px', borderBottom: `1px solid ${pal.accent}25` }}>
           <div style={{ fontSize: 11, color: pal.warm, letterSpacing: '0.18em', fontWeight: 700 }}>
-            UIT-CHATBOT V2 · DỰ ÁN NGHIÊN CỨU SINH VIÊN ĐỘC LẬP
+            UIT-RAG · DỰ ÁN NGHIÊN CỨU SINH VIÊN ĐỘC LẬP
           </div>
           <div style={{ fontFamily: "'Fraunces', serif", fontSize: 22, color: pal.ink, marginTop: 6 }}>
             Chọn chế độ hoạt động

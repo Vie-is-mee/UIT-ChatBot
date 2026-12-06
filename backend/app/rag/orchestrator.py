@@ -660,7 +660,11 @@ class RagOrchestrator:
                 None, lambda: self._run_retrieval_sync(snap, plan, budget)
             )
             timings["retrieval_total_ms"] = round((time.perf_counter() - t_ret) * 1000.0, 2)
-            timings["rerank_ms"] = round(ret_res.elapsed_ms, 2) if ret_res.retriever_id.startswith("cross_encoder:") else 0.0
+            timings["rerank_ms"] = (
+                round(ret_res.elapsed_ms, 2)
+                if ret_res.retriever_id.startswith("cross_encoder:") and not ret_res.degraded
+                else 0.0
+            )
             if is_disconnected and await is_disconnected():
                 budget.cancel()
             budget.check_active()

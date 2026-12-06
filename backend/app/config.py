@@ -127,10 +127,10 @@ class Settings(BaseSettings):
             "http://127.0.0.1:5173",
         ]
         if self.FRONTEND_URL:
-            defaults.append(self.FRONTEND_URL.strip())
+            defaults.append(self.FRONTEND_URL.strip().rstrip("/"))
         if self.CORS_ALLOWED_ORIGINS:
             for item in self.CORS_ALLOWED_ORIGINS.split(","):
-                item = item.strip()
+                item = item.strip().rstrip("/")
                 if item:
                     defaults.append(item)
         # Preserve order and deduplicate; never allow wildcard when credentials are enabled

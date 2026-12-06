@@ -4,11 +4,11 @@
 
 ## Overview & Research Question
 
-This V2 upgrade transforms a legacy dense-only Vietnamese campus chatbot into a **reproducible Vietnamese Information Retrieval & Evidence-Grounded RAG engineering lab** with strict security isolation, versioned immutable corpora, persistent SHA-256 incremental vector caching, local CPU ONNX INT8 neural retrieval & cross-encoder reranking, DEV-calibrated semantic abstention, temporal/conflict verification, and multi-track isolated benchmarks (`D0–D4`).
+This project transforms a legacy dense-only Vietnamese campus chatbot into a **reproducible Vietnamese Information Retrieval & Evidence-Grounded RAG engineering lab** with strict security isolation, versioned immutable corpora, persistent SHA-256 incremental vector caching, local CPU ONNX INT8 neural retrieval & cross-encoder reranking, DEV-calibrated semantic abstention, temporal/conflict verification, 3-core OpenRouter `:free` serving with interactive Pipeline Trace UI, and multi-track isolated benchmarks (`D0–D4`).
 
 **Core Research Question:** In a Vietnamese institutional knowledge domain featuring exact course/policy codes, diacritic-stripped queries, multi-document evidence requirements, multi-turn follow-ups, and time-varying policies, how do lexical (`BM25 + accent-folded channel + word/char TF-IDF`), local neural dense (`intfloat/multilingual-e5-small`), Reciprocal Rank Fusion (`k=60`), cross-encoder reranking (`mmarco-mMiniLMv2`), and DEV-calibrated semantic abstention trade off retrieval quality, diacritic robustness, false-answer risk, coverage, and CPU serving latency?
 
-## Architecture (Implemented P0 + P1 + P2 Modular Monolith)
+## Architecture (Implemented P0–P3C Modular Monolith)
 
 ```mermaid
 flowchart TD
@@ -86,7 +86,7 @@ All local retrieval models ran on CPU (`Intel Core i5-1135G7 4C/8T`, `7.67 GiB R
 - **Incremental vs Full Vector Rebuild (182 official chunks, `177` reused + `5` modified/added, `2` withdrawn):** `65.62 s` → **`2.37 s` (`27.71×` speedup)** via SHA-256-verified `DiskDocumentVectorCache`.
 - **Offline ASGI LoadBench (`extractive_demo`):** `15.94 ms` p95 (`74.2 req/s` unique; `105.2 req/s` with 30% realized cache hits; 20/20 HTTP 200 at `c=4` burst).
 
-## Key Engineering & Security Fixes (Baseline `9e6108ff` → V2)
+## Key Engineering & Security Fixes (Baseline `9e6108ff` → UIT-RAG)
 
 - **Proven Dead-Code Threshold (F06):** Binary inspection of legacy `uit_index/index.faiss` (190×3072) and `cnpm_index/index.faiss` (84×3072) proved all vectors have L2 norm `1.0000` (squared L2 ∈ `[0, 4]`), proving `SIMILARITY_THRESHOLD = 80.0` was dead code.
 - **Provenance Quarantine (F17):** Quarantined **92/274 non-official or missing-URL rows** (`54` Google Docs, `36` missing URLs, `2` community sites) into a structured quarantine report while migrating `182` official-domain chunks into checksummed immutable bundles with atomic activation & rollback.
@@ -104,7 +104,7 @@ python -m pytest backend/tests benchmarks/tests -q
 # 3. Verify frontend ESLint, Vite production build, and Node SSE/XSS tests (Node 22+)
 cd frontend && npm run lint && npm run build && node --test tests/frontend_protocol.test.mjs
 
-# 4. Run offline audit, build & activate V2 corpus bundle
+# 4. Run offline audit, build & activate immutable corpus bundle
 python -m uit_rag audit --no-network
 python -m uit_rag corpus migrate --bundle-id legacy_official_v1
 python -m uit_rag corpus activate --bundle legacy_official_v1
@@ -145,4 +145,4 @@ python benchmarks/uit_rag_bench/run_p3b_latency_suite.py
 
 ## License & Attribution
 
-Original V1 project licensed under the MIT License (`LICENSE`). V2 code and `CampusSim-RAG` synthetic benchmark follow the MIT License. Pinned local neural models follow their respective upstream licenses (`intfloat/multilingual-e5-small`: MIT; `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`: Apache-2.0). Official UIT/CNPM web content migrated locally and external `mteb/VieQuADRetrieval` files remain gitignored/local-only under upstream rights.
+Original baseline project licensed under the MIT License (`LICENSE`). UIT-RAG codebase and `CampusSim-RAG` synthetic benchmark follow the MIT License. Pinned local neural models follow their respective upstream licenses (`intfloat/multilingual-e5-small`: MIT; `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`: Apache-2.0). Official UIT/CNPM web content migrated locally and external `mteb/VieQuADRetrieval` files remain gitignored/local-only under upstream rights.

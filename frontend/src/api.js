@@ -1,8 +1,12 @@
 import { SseStreamParser } from './lib/sseParser';
 
 const DEFAULT_BASE = 'http://127.0.0.1:8000';
-const RAW_API = import.meta.env.VITE_API_URL || `${DEFAULT_BASE}/api/v2`;
-const API_V2_URL = RAW_API.replace(/\/api\/v1\/?$/, '/api/v2').replace(/\/$/, '');
+const RAW_API = (import.meta.env.VITE_API_URL || `${DEFAULT_BASE}/api/v2`).trim().replace(/\/+$/, '');
+const API_V2_URL = /\/api\/v2$/i.test(RAW_API)
+  ? RAW_API
+  : /\/api\/v1$/i.test(RAW_API)
+    ? RAW_API.replace(/\/api\/v1$/i, '/api/v2')
+    : `${RAW_API}/api/v2`;
 
 function authHeaders(ownerToken, apiKey = '') {
   const headers = { 'Content-Type': 'application/json' };

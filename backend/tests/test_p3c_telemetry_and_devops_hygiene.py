@@ -128,3 +128,34 @@ def test_p3c_docker_nginx_and_ci_security_hygiene():
     for pkg in ("fastapi", "uvicorn", "httpx", "pyyaml", "scikit-learn", "pydantic-settings"):
         assert pkg in reqs, f"Missing Render runtime dependency in backend/requirements.txt: {pkg}"
 
+
+def test_render_cors_strips_trailing_slash() -> None:
+    from app.config import Settings
+
+    cfg = Settings(
+        FRONTEND_URL="https://uit-chat-bot.vercel.app/",
+        CORS_ALLOWED_ORIGINS="https://preview.vercel.app/ , https://custom.example.com/ , *",
+    )
+    origins = cfg.allowed_origins
+    assert "https://uit-chat-bot.vercel.app" in origins
+    assert "https://preview.vercel.app" in origins
+    assert "https://custom.example.com" in origins
+    assert "*" not in origins
+    assert all(not o.endswith("/") for o in origins)
+
+
+def test_render_ephemeral_disk_auto_init_offline(tmp_path, monkeypatch) -> None:
+    """Verify Render cold-boot offline migration succeeds on a clean ephemeral disk."""
+    from app.config import settings
+    from app.main import _try_load_active_v2_snapshot
+
+    ephemeral_dir = tmp_path / "ephemeral_v2"
+    monkeypatch.setattr(settings, "V2_DATA_DIR", str(ephemeral_dir))
+    monkeypatch.setattr(settings, "AUTO_INIT_INDEX_ON_STARTUP", True)
+
+    snap = _try_load_active_v2_snapshot()
+    assert snap is not None
+    assert snap.bundle_id == "legacy_official_v1"
+    assert len(snap.chunks) == 182
+
+

@@ -137,8 +137,9 @@ def create_app(
                 limits=httpx.Limits(max_keepalive_connections=16, max_connections=32, keepalive_expiry=30.0),
                 timeout=httpx.Timeout(40.0),
             )
+            core_model_id = (settings.OPENROUTER_MODEL or "").strip() or DEFAULT_OPENROUTER_CORE_MODEL
             eff_provider = OpenRouterProvider(
-                model_id=DEFAULT_OPENROUTER_CORE_MODEL,
+                model_id=core_model_id,
                 mode="grounded_structured",
                 max_tokens=1400,
                 http_client=shared_http,
@@ -170,7 +171,7 @@ def create_app(
                 "reranker": fast_reranker,
                 "router_config": RouterConfig(high_conf_logit=5.5, min_logit_margin=1.0),
                 "diacritic_restorer": GuardedDiacriticRestorer(
-                    build_openrouter_diacritic_restore_fn(model_id=DEFAULT_OPENROUTER_CORE_MODEL)
+                    build_openrouter_diacritic_restore_fn(model_id=core_model_id)
                 ),
                 "enable_self_repair": True,
                 "nli_verifier": nli_main,
