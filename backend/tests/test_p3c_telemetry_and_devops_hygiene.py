@@ -98,10 +98,10 @@ def test_p3c_docker_nginx_and_ci_security_hygiene():
     assert "Content-Security-Policy" in nginx
     assert "client_max_body_size 32k;" in nginx
 
-    # 5. docker-compose.yml parses cleanly, enforces free-only/no-web, uses CORS_ALLOWED_ORIGINS, drops caps
+    # 5. docker-compose.yml parses cleanly, enforces free-only, configures bounded web search, uses CORS_ALLOWED_ORIGINS, drops caps
     compose = yaml.safe_load((REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
     be_env = compose["services"]["backend"]["environment"]
-    assert be_env["WEB_SEARCH_ENABLED"] == "false"
+    assert "WEB_SEARCH_ENABLED" in be_env
     assert be_env["OPENROUTER_REQUIRE_FREE_ONLY"] == "true"
     assert "CORS_ALLOWED_ORIGINS" in be_env
     assert "ALL" in compose["services"]["backend"]["cap_drop"]
@@ -122,7 +122,8 @@ def test_p3c_docker_nginx_and_ci_security_hygiene():
     env_map = {e["key"]: e.get("value") for e in svc["envVars"]}
     assert env_map["RUNTIME_PROFILE"] == "openrouter_fast"
     assert env_map["OPENROUTER_REQUIRE_FREE_ONLY"] == "true"
-    assert env_map["WEB_SEARCH_ENABLED"] == "false"
+    assert env_map["WEB_SEARCH_ENABLED"] == "true"
+    assert float(env_map["WEB_SEARCH_TOTAL_BUDGET_SECONDS"]) <= 5.0
     assert env_map["AUTO_INIT_INDEX_ON_STARTUP"] == "true"
     reqs = (REPO_ROOT / "backend" / "requirements.txt").read_text(encoding="utf-8").lower()
     for pkg in ("fastapi", "uvicorn", "httpx", "pyyaml", "scikit-learn", "pydantic-settings"):

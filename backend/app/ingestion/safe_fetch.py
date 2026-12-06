@@ -13,27 +13,31 @@ Security controls (OWASP SSRF Prevention):
 """
 from __future__ import annotations
 
+import asyncio
 import ipaddress
 import socket
 from dataclasses import dataclass
-from typing import Callable, Dict, FrozenSet, List, Optional, Sequence, Tuple
-from urllib.parse import urljoin, urlparse
+from typing import Awaitable, Callable, Dict, FrozenSet, List, Optional, Sequence, Tuple
+from urllib.parse import quote, urljoin, urlparse, urlunparse
 
 from app.core.budgets import RequestBudget
 from app.core.errors import BudgetExceededError, UnsafeEgressError
 
 _CGNAT_NET = ipaddress.ip_network("100.64.0.0/10")
-_ALLOWED_MIME_PREFIXES = ("text/html", "text/plain", "application/xhtml+xml")
+_ALLOWED_MIME_PREFIXES = ("text/html", "text/plain", "application/xhtml+xml", "application/json")
 
 DEFAULT_ALLOWED_HOSTS: FrozenSet[str] = frozenset({
     "www.uit.edu.vn",
     "uit.edu.vn",
     "tuyensinh.uit.edu.vn",
     "daa.uit.edu.vn",
+    "daotao.uit.edu.vn",
     "se.uit.edu.vn",
+    "cnpm.uit.edu.vn",
     "ctsv.uit.edu.vn",
     "oep.uit.edu.vn",
     "student.uit.edu.vn",
+    "portal.uit.edu.vn",
 })
 
 
@@ -47,6 +51,8 @@ class RawHttpResponse:
 
 ResolverFn = Callable[[str], Sequence[str]]
 TransportFn = Callable[[str, str, str, float, int], RawHttpResponse]
+AsyncResolverFn = Callable[[str], Awaitable[Sequence[str]]]
+AsyncTransportFn = Callable[[str, str, str, float, int], Awaitable[RawHttpResponse]]
 # TransportFn(url, pinned_ip, host_header, timeout_seconds, max_bytes) -> RawHttpResponse
 
 
@@ -87,8 +93,11 @@ def normalize_and_validate_url(
     if host_ascii not in allowed_hosts:
         raise UnsafeEgressError(f"Host not in exact allowlist: {host_ascii}")
 
-    # Strip fragment cleanly
-    clean_url = parsed._replace(fragment="").geturl()
+    # Percent-encode non-ASCII UTF-8 paths (e.g., Vietnamese URLs on se.uit.edu.vn) and strip fragment
+    safe_path = quote(parsed.path or "/", safe="/:@!$&'()*+,;=-._~%")
+    safe_query = quote(parsed.query, safe="=&/:@!$'()*+,;=-._~%?") if parsed.query else ""
+    netloc = host_ascii if (port is None or (scheme == "https" and port == 443) or (scheme == "http" and port == 80)) else f"{host_ascii}:{port}"
+    clean_url = urlunparse((scheme, netloc, safe_path, "", safe_query, ""))
     return clean_url, host_ascii, port or (443 if scheme == "https" else 80)
 
 
@@ -237,3 +246,222 @@ class SafeHttpFetcher:
             return resp
 
         raise BudgetExceededError("Fetch loop terminated without response.")
+
+
+async def resolve_and_validate_ips_async(
+    host: str,
+    resolver: Optional[AsyncResolverFn] = None,
+    *,
+    allow_loopback_for_test: bool = False,
+) -> List[str]:
+    if resolver is not None:
+        ips = list(await resolver(host))
+    else:
+        loop = asyncio.get_running_loop()
+        infos = await loop.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+        # Prefer IPv4 first for broad compatibility, then IPv6, sorted deterministically
+        v4 = sorted({info[4][0] for info in infos if info[0] == socket.AF_INET})
+        v6 = sorted({info[4][0] for info in infos if info[0] == socket.AF_INET6})
+        ips = v4 + v6
+
+    if not ips:
+        raise UnsafeEgressError(f"DNS resolution returned no addresses for {host}")
+
+    validated: List[str] = []
+    for ip_str in ips:
+        if allow_loopback_for_test:
+            try:
+                parsed = ipaddress.ip_address(ip_str)
+                if parsed.is_loopback:
+                    validated.append(ip_str)
+                    continue
+            except ValueError:
+                pass
+        if not is_public_ip(ip_str):
+            raise UnsafeEgressError(f"Blocked non-public resolved IP for host {host}.")
+        validated.append(ip_str)
+    return validated
+
+
+def _build_pinned_ip_url(clean_url: str, pinned_ip: str) -> str:
+    parsed = urlparse(clean_url)
+    ip_host = f"[{pinned_ip}]" if ":" in pinned_ip else pinned_ip
+    port = parsed.port
+    netloc = f"{ip_host}:{port}" if port else ip_host
+    return urlunparse((parsed.scheme, netloc, parsed.path or "/", "", parsed.query, ""))
+
+
+class AsyncSafeHttpFetcher:
+    """Async SSRF-hardened fetcher with connection-time IP pinning, SNI verification, and streaming byte cap."""
+
+    def __init__(
+        self,
+        *,
+        enabled: bool = False,
+        allowed_hosts: FrozenSet[str] = DEFAULT_ALLOWED_HOSTS,
+        max_redirects: int = 3,
+        max_bytes: int = 1024 * 1024,
+        per_hop_timeout: float = 3.5,
+        resolver: Optional[AsyncResolverFn] = None,
+        transport: Optional[AsyncTransportFn] = None,
+        http_client=None,
+        allow_test_http_loopback: bool = False,
+        allowed_mime_prefixes: Tuple[str, ...] = ("text/html", "text/plain", "application/xhtml+xml"),
+    ) -> None:
+        self.enabled = bool(enabled)
+        self.allowed_hosts = frozenset(h.lower() for h in allowed_hosts)
+        self.max_redirects = max(0, int(max_redirects))
+        self.max_bytes = max(1024, int(max_bytes))
+        self.per_hop_timeout = max(0.2, float(per_hop_timeout))
+        self._resolver = resolver
+        self._transport = transport
+        self._external_client = http_client
+        self._owned_client = None
+        self._allow_test_http_loopback = bool(allow_test_http_loopback)
+        self._allowed_mime_prefixes = allowed_mime_prefixes
+
+    def _get_client(self):
+        if self._external_client is not None:
+            return self._external_client
+        if self._owned_client is None:
+            import httpx
+
+            self._owned_client = httpx.AsyncClient(
+                follow_redirects=False,
+                limits=httpx.Limits(max_keepalive_connections=12, max_connections=24, keepalive_expiry=30.0),
+                headers={
+                    "User-Agent": "Mozilla/5.0 (compatible; UIT-RAG-StudentResearch/2.0)",
+                    "Accept": "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5",
+                    "Accept-Language": "vi-VN,vi;q=0.9,en;q=0.6",
+                },
+            )
+        return self._owned_client
+
+    async def aclose(self) -> None:
+        if self._owned_client is not None:
+            await self._owned_client.aclose()
+            self._owned_client = None
+
+    async def _default_pinned_transport(
+        self,
+        clean_url: str,
+        pinned_ip: str,
+        host_header: str,
+        timeout_seconds: float,
+        max_bytes: int,
+    ) -> RawHttpResponse:
+        import httpx
+
+        client = self._get_client()
+        pinned_url = _build_pinned_ip_url(clean_url, pinned_ip)
+        is_https = urlparse(clean_url).scheme == "https"
+        extensions: Dict[str, object] = {}
+        if is_https:
+            extensions["sni_hostname"] = host_header
+
+        req = client.build_request(
+            "GET",
+            pinned_url,
+            headers={"Host": host_header},
+            extensions=extensions,
+        )
+        req.extensions["timeout"] = httpx.Timeout(timeout_seconds).as_dict()
+
+        resp = await client.send(req, stream=True)
+        try:
+            headers = {k: v for k, v in resp.headers.items()}
+            status_code = resp.status_code
+
+            if status_code in {301, 302, 303, 307, 308}:
+                return RawHttpResponse(
+                    status_code=status_code,
+                    headers=headers,
+                    body=b"",
+                    final_url=clean_url,
+                )
+
+            cl = headers.get("content-length") or headers.get("Content-Length")
+            if cl:
+                try:
+                    if int(cl) > max_bytes:
+                        raise UnsafeEgressError(f"Upstream Content-Length exceeds max_bytes ({max_bytes}).")
+                except ValueError:
+                    pass
+
+            chunks: List[bytes] = []
+            total = 0
+            async for chunk in resp.aiter_bytes():
+                total += len(chunk)
+                if total > max_bytes:
+                    raise UnsafeEgressError(f"Response exceeds max_bytes limit ({max_bytes}).")
+                chunks.append(chunk)
+
+            return RawHttpResponse(
+                status_code=status_code,
+                headers=headers,
+                body=b"".join(chunks),
+                final_url=clean_url,
+            )
+        finally:
+            await resp.aclose()
+
+    async def fetch(self, url: str, *, budget: Optional[RequestBudget] = None) -> RawHttpResponse:
+        if not self.enabled:
+            raise UnsafeEgressError("Live web fetch is disabled by policy.")
+
+        current_url = url
+        for hop in range(self.max_redirects + 1):
+            if budget is not None:
+                budget.check_active()
+                timeout = budget.substage_timeout(self.per_hop_timeout, reserve_finalization=False)
+            else:
+                timeout = self.per_hop_timeout
+
+            clean_url, host, _port = normalize_and_validate_url(
+                current_url,
+                self.allowed_hosts,
+                allow_http_for_test=self._allow_test_http_loopback,
+            )
+            ips = await resolve_and_validate_ips_async(
+                host,
+                resolver=self._resolver,
+                allow_loopback_for_test=self._allow_test_http_loopback,
+            )
+            pinned_ip = ips[0]
+
+            transport_fn = self._transport or self._default_pinned_transport
+            resp = await transport_fn(clean_url, pinned_ip, host, timeout, self.max_bytes)
+
+            if resp.status_code in {301, 302, 303, 307, 308}:
+                if hop >= self.max_redirects:
+                    raise UnsafeEgressError("Maximum redirect hop count exceeded.")
+                location = None
+                for k, v in resp.headers.items():
+                    if k.lower() == "location":
+                        location = v.strip()
+                        break
+                if not location:
+                    raise UnsafeEgressError("Redirect missing Location header.")
+                current_url = urljoin(clean_url, location)
+                continue
+
+            if resp.status_code in {401, 403, 429}:
+                raise UnsafeEgressError(f"Upstream denied or rate-limited fetch: HTTP {resp.status_code}")
+
+            if resp.status_code < 200 or resp.status_code >= 300:
+                raise UnsafeEgressError(f"Unexpected upstream HTTP status: {resp.status_code}")
+
+            if len(resp.body) > self.max_bytes:
+                raise UnsafeEgressError(f"Response exceeds max_bytes limit ({self.max_bytes}).")
+
+            content_type = ""
+            for k, v in resp.headers.items():
+                if k.lower() == "content-type":
+                    content_type = v.lower().split(";")[0].strip()
+                    break
+            if content_type and not any(content_type.startswith(p) for p in self._allowed_mime_prefixes):
+                raise UnsafeEgressError(f"Disallowed Content-Type: {content_type!r}")
+
+            return resp
+
+        raise BudgetExceededError("Async fetch loop terminated without response.")

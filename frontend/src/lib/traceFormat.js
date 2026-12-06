@@ -5,6 +5,7 @@
 
 const STAGE_META = [
   { key: 'planning_ms', label: 'Query Planning', color: '#38bdf8' },
+  { key: 'web_search_ms', label: 'Live UIT Web Search', color: '#06b6d4' },
   { key: 'retrieval_total_ms', label: 'Hybrid Retrieval + Rerank', color: '#818cf8' },
   { key: 'generation_ms', label: 'LLM Generation', color: '#34d399' },
   { key: 'repair_ms', label: 'Verifier Self-Repair', color: '#fbbf24' },

@@ -129,12 +129,14 @@ test('traceFormat formats durations safely, preserves honest NLI counts, and bui
 
   const wf = buildLatencyWaterfall({
     planning_ms: 1.5,
+    web_search_ms: 420,
     retrieval_total_ms: 1200,
     generation_ms: 2400,
     nli_ms: 900,
-    total_ms: 4501.5,
+    total_ms: 4921.5,
     bad_nan: Number.NaN,
   });
-  assert.equal(wf.length, 4);
+  assert.equal(wf.length, 5);
+  assert.equal(wf[1].key, 'web_search_ms');
   assert.ok(wf.every((r) => r.pct >= 3 && r.pct <= 100));
 });

@@ -55,9 +55,17 @@ from app.rag.retrievers.bm25 import BM25Retriever
 from app.rag.retrievers.fusion import reciprocal_rank_fusion
 from app.rag.retrievers.reranker import NoOpReranker
 from app.rag.retrievers.tfidf import TfidfSubwordRetriever
+from app.rag.retrievers.tokenizer import tokenize_vietnamese_accent_folded
 from app.rag.router import RouteDecision, RouterConfig, select_generation_tier
 from app.rag.temporal import evaluate_temporal_policy
 from app.rag.verifier import VerificationResult, verify_draft, verify_unit
+from app.rag.web_search import (
+    LiveUitWebSearcher,
+    LiveWebSearchResult,
+    WebTriggerDecision,
+    _extract_query_terms,
+    evaluate_web_search_trigger,
+)
 from app.storage.cache import CacheKeyInputs, VersionedAnswerCache
 from app.storage.session import SessionStore, TurnLease
 from app.utils.logger import app_logger
@@ -154,6 +162,7 @@ class RagOrchestrator:
         pruning_min_logit: float = 6.5,
         pruning_min_margin: float = 3.0,
         min_repair_budget_seconds: float = 6.0,
+        web_searcher: Optional[LiveUitWebSearcher] = None,
         concurrency_limit: int = 2,
         queue_limit: int = 8,
         queue_wait_seconds: float = 2.0,
@@ -177,6 +186,7 @@ class RagOrchestrator:
         self._pruning_min_logit: float = float(pruning_min_logit)
         self._pruning_min_margin: float = float(pruning_min_margin)
         self._min_repair_budget_seconds: float = max(1.0, float(min_repair_budget_seconds))
+        self._web_searcher: Optional[LiveUitWebSearcher] = web_searcher
         self.last_turn_timings: Dict[str, float] = {}
         self.cache: VersionedAnswerCache = cache or VersionedAnswerCache(
             max_entries=settings.CACHE_MAX_ENTRIES,
@@ -220,6 +230,9 @@ class RagOrchestrator:
             "nli_rejected": 0,
             "nli_escalations": 0,
             "dynamic_pruned_turns": 0,
+            "web_search_triggered": 0,
+            "web_search_hits": 0,
+            "web_search_fallbacks": 0,
         }
 
     @property
@@ -372,13 +385,14 @@ class RagOrchestrator:
         fast_tag = self._fast_provider.describe().model if self._fast_provider is not None else "none"
         repair_tag = self._repair_provider.describe().model if self._repair_provider is not None else "self"
         nli_tag = self._nli_verifier.model_id if self._nli_verifier is not None else "none"
+        web_on = self._web_searcher is not None and self._web_searcher.enabled
         policy_tag = (
             f"{POLICY_VERSION}|rerank={getattr(self._reranker, 'reranker_id', 'none')}"
             f"|tau={self._min_rerank_logit}|priv={self._enable_private_refusal}"
             f"|unacc_skip={self._skip_reranker_on_unaccented}|restorer={self._diacritic_restorer is not None}"
             f"|fast={fast_tag}|repair={self._enable_self_repair}:{repair_tag}"
             f"|nli={nli_tag}:{self._nli_mode}:esc={self._enable_nli_escalation}"
-            f"|prune={self._enable_dynamic_pruning}"
+            f"|prune={self._enable_dynamic_pruning}|web={web_on}"
         )
         return CacheKeyInputs(
             query=plan.normalized_text,
@@ -564,14 +578,22 @@ class RagOrchestrator:
                     yield ("done", {"response": env.model_dump(mode="json")})
                     return
 
-            # Check versioned answer cache (strictly public stateless only)
+            # Evaluate pre-retrieval live web trigger (runs in parallel for freshness/announcement queries)
+            pre_web_trigger = (
+                evaluate_web_search_trigger(plan, phase="pre_retrieval")
+                if (self._web_searcher is not None and self._web_searcher.enabled)
+                else WebTriggerDecision(False, "none", "web_disabled")
+            )
+            bypass_static_cache_for_live = pre_web_trigger.mode == "freshness_parallel"
+
+            # Check versioned answer cache (strictly public stateless only; bypassed on live freshness turns)
             has_history = bool(history_turns)
             cache_key_inputs = self._make_cache_key_inputs(plan, snap, prov_info, is_first_message)
             cached = self.cache.get(
                 cache_key_inputs,
                 has_history=has_history,
                 is_byok=is_byok,
-                live_used=False,
+                live_used=bypass_static_cache_for_live,
             )
             if cached is not None:
                 base_cached = AnswerEnvelope(**cached)
@@ -652,13 +674,46 @@ class RagOrchestrator:
                 yield ("done", {"response": env.model_dump(mode="json")})
                 return
 
-            # Stage 2: Retrieval (run CPU-bound retrieval off the event loop)
+            # Stage 2: Retrieval (run CPU-bound local retrieval off event loop;
+            # execute Live UIT Web Search CONCURRENTLY on freshness/announcement queries)
             t_ret = time.perf_counter()
             yield ("stage", {"stage": "retrieving", "status": "started"})
             loop = asyncio.get_running_loop()
-            ret_res, _arms, still_unaccented = await loop.run_in_executor(
-                None, lambda: self._run_retrieval_sync(snap, plan, budget)
-            )
+            web_res: Optional[LiveWebSearchResult] = None
+            active_web_reason = ""
+            if pre_web_trigger.mode == "freshness_parallel" and self._web_searcher is not None:
+                self.metrics["web_search_triggered"] += 1
+                active_web_reason = pre_web_trigger.reason
+                yield (
+                    "stage",
+                    {"stage": "web_searching", "status": "started", "reason": pre_web_trigger.reason},
+                )
+                async def _safe_web_call() -> LiveWebSearchResult:
+                    try:
+                        return await self._web_searcher.search(plan, trigger=pre_web_trigger, parent_budget=budget)
+                    except (BudgetExceededError, asyncio.CancelledError):
+                        raise
+                    except Exception:
+                        return LiveWebSearchResult(warnings=["web_search_degraded"], trigger_reason=pre_web_trigger.reason)
+
+                local_task = loop.run_in_executor(None, lambda: self._run_retrieval_sync(snap, plan, budget))
+                web_task = _safe_web_call()
+                (ret_res, _arms, still_unaccented), web_res = await asyncio.gather(local_task, web_task)
+                timings["web_search_ms"] = round(web_res.elapsed_ms, 2)
+                yield (
+                    "stage",
+                    {
+                        "stage": "web_searching",
+                        "status": "finished",
+                        "web_hits": len(web_res.chunks),
+                        "elapsed_ms": timings["web_search_ms"],
+                        "hub_cache": web_res.hub_cache_status,
+                    },
+                )
+            else:
+                ret_res, _arms, still_unaccented = await loop.run_in_executor(
+                    None, lambda: self._run_retrieval_sync(snap, plan, budget)
+                )
             timings["retrieval_total_ms"] = round((time.perf_counter() - t_ret) * 1000.0, 2)
             timings["rerank_ms"] = (
                 round(ret_res.elapsed_ms, 2)
@@ -678,17 +733,86 @@ class RagOrchestrator:
                 },
             )
 
-            # Stage 2.5: Dev-calibrated semantic abstention gate (applies strictly to cross-encoder logits)
+            # Stage 2.2: Post-retrieval low-confidence Live UIT Web fallback (strictly UIT-domain queries)
             top_ce_logit: Optional[float] = None
             second_ce_logit: Optional[float] = None
             if ret_res.candidates and ret_res.candidates[0].score_type == "cross_logit":
                 top_ce_logit = float(ret_res.candidates[0].raw_score)
                 if len(ret_res.candidates) > 1 and ret_res.candidates[1].score_type == "cross_logit":
                     second_ce_logit = float(ret_res.candidates[1].raw_score)
+
+            if (
+                web_res is None
+                and self._web_searcher is not None
+                and self._web_searcher.enabled
+            ):
+                local_overlap_count: Optional[int] = None
+                if ret_res.candidates:
+                    top_ch = snap.chunks_by_id.get(ret_res.candidates[0].chunk_id)
+                    if top_ch is not None:
+                        q_terms = set(_extract_query_terms(plan.standalone_query or plan.normalized_text))
+                        ch_terms = set(tokenize_vietnamese_accent_folded(f"{top_ch.title} {top_ch.text[:1600]}"))
+                        local_overlap_count = len(q_terms & ch_terms)
+                post_web_trigger = evaluate_web_search_trigger(
+                    plan,
+                    phase="post_retrieval",
+                    top_ce_logit=top_ce_logit,
+                    local_candidate_count=len(ret_res.candidates),
+                    local_overlap_count=local_overlap_count,
+                )
+                if post_web_trigger.should_search:
+                    self.metrics["web_search_triggered"] += 1
+                    self.metrics["web_search_fallbacks"] += 1
+                    active_web_reason = post_web_trigger.reason
+                    yield (
+                        "stage",
+                        {"stage": "web_searching", "status": "started", "reason": post_web_trigger.reason},
+                    )
+                    try:
+                        web_res = await self._web_searcher.search(plan, trigger=post_web_trigger, parent_budget=budget)
+                    except (BudgetExceededError, asyncio.CancelledError):
+                        raise
+                    except Exception:
+                        web_res = LiveWebSearchResult(warnings=["web_search_degraded"], trigger_reason=post_web_trigger.reason)
+                    timings["web_search_ms"] = round(web_res.elapsed_ms, 2)
+                    if is_disconnected and await is_disconnected():
+                        budget.cancel()
+                    budget.check_active()
+                    yield (
+                        "stage",
+                        {
+                            "stage": "web_searching",
+                            "status": "finished",
+                            "web_hits": len(web_res.chunks),
+                            "elapsed_ms": timings["web_search_ms"],
+                            "hub_cache": web_res.hub_cache_status,
+                        },
+                    )
+
+            # Merge verified Live UIT Web chunks into a request-local view (never mutating shared snapshot)
+            web_used = bool(web_res is not None and web_res.chunks)
+            web_hits = len(web_res.chunks) if web_res is not None else 0
+            request_chunks_by_id: Dict[str, Chunk] = snap.chunks_by_id
+            effective_candidates: List[Candidate] = list(ret_res.candidates)
+            if web_used and web_res is not None:
+                self.metrics["web_search_hits"] += web_hits
+                request_chunks_by_id = dict(snap.chunks_by_id)
+                for wch in web_res.chunks:
+                    request_chunks_by_id[wch.chunk_id] = wch
+                merged_cands: List[Candidate] = []
+                seen_cids: set[str] = set()
+                for c in list(web_res.candidates) + list(ret_res.candidates):
+                    if c.chunk_id not in seen_cids:
+                        seen_cids.add(c.chunk_id)
+                        merged_cands.append(c.model_copy(update={"rank": len(merged_cands) + 1}))
+                effective_candidates = merged_cands
+
+            # Stage 2.5: Dev-calibrated semantic abstention gate (applies strictly to cross-encoder logits;
+            # bypassed when live official UIT web search rescued fresh verified chunks)
             abs_dec = evaluate_abstention_gate(
                 query=plan.normalized_text,
-                top_rerank_logit=top_ce_logit,
-                second_rerank_logit=second_ce_logit,
+                top_rerank_logit=None if web_used else top_ce_logit,
+                second_rerank_logit=None if web_used else second_ce_logit,
                 min_logit_threshold=self._min_rerank_logit,
                 enable_private_refusal=self._enable_private_refusal,
             )
@@ -736,7 +860,7 @@ class RagOrchestrator:
                 return
 
             # Stage 3: Temporal & Authority Policy
-            temp_dec = evaluate_temporal_policy(plan, ret_res.candidates, snap.chunks_by_id)
+            temp_dec = evaluate_temporal_policy(plan, effective_candidates, request_chunks_by_id)
 
             # Ambiguous cohorts observed in active evidence -> ask clarification without guessing
             if temp_dec.ambiguous_cohorts:
@@ -791,7 +915,7 @@ class RagOrchestrator:
                 evidence_refs, pack_warns = pack_evidence(
                     plan,
                     conflict_cands,
-                    snap.chunks_by_id,
+                    request_chunks_by_id,
                     temp_dec.applicability_by_chunk,
                     max_chunks=4,
                     max_total_chars=settings.MAX_EVIDENCE_CHARS,
@@ -877,7 +1001,7 @@ class RagOrchestrator:
             evidence_refs, pack_warns = pack_evidence(
                 plan,
                 temp_dec.applicable_candidates,
-                snap.chunks_by_id,
+                request_chunks_by_id,
                 temp_dec.applicability_by_chunk,
                 max_chunks=pack_max_chunks,
                 max_total_chars=pack_max_chars,
@@ -941,6 +1065,7 @@ class RagOrchestrator:
                     top_rerank_logit=top_ce_logit,
                     second_rerank_logit=second_ce_logit,
                     still_unaccented=still_unaccented,
+                    live_web_grounded=web_used,
                     config=self._router_config,
                 )
                 if route_dec.tier == "fast":
@@ -1228,6 +1353,9 @@ class RagOrchestrator:
                     "nli_fast_escalated_to_primary" in nli_warnings
                     or "fast_abstain_escalated_to_primary" in nli_warnings
                 ),
+                web_search_used=web_used,
+                web_search_reason=active_web_reason if web_used else "",
+                web_hits=web_hits,
                 stage_timings_ms=dict(timings),
                 ttft_ms=ttft_val,
             )
@@ -1244,7 +1372,11 @@ class RagOrchestrator:
                 freshness_state=temp_dec.freshness_state,
                 warnings=all_warnings,
                 provider_info=used_prov,
-                cache_status="miss" if (not has_history and not is_byok and plan.privacy_class == PrivacyClass.PUBLIC_STATELESS) else "bypass",
+                cache_status=(
+                    "miss"
+                    if (not has_history and not is_byok and not web_used and plan.privacy_class == PrivacyClass.PUBLIC_STATELESS)
+                    else "bypass"
+                ),
                 telemetry=env_telemetry,
             )
 
@@ -1265,14 +1397,14 @@ class RagOrchestrator:
                     raise asyncio.CancelledError("Turn was cancelled or session modified before commit.")
                 env = env.model_copy(update={"session_revision": new_rev})
 
-            # Write to cache ONLY if eligible public stateless verified answer with zero warnings
+            # Write to cache ONLY if eligible public stateless verified answer with zero warnings (never cache live_used=True)
             self.cache.set(
                 cache_key_inputs,
                 env.model_dump(mode="json"),
                 status=env.status,
                 has_history=has_history,
                 is_byok=is_byok,
-                live_used=False,
+                live_used=web_used,
                 has_warnings=bool(all_warnings),
             )
 

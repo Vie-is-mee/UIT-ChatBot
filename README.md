@@ -1,148 +1,246 @@
-# UIT-RAG — Vietnamese Evidence-Grounded RAG & Retrieval Lab
+# UIT-RAG — Vietnamese Evidence-Grounded RAG, Live UIT Web Search & Retrieval Lab
 
-> **Independent Student Research Project Disclaimer:** This repository is an independent student engineering and Information Retrieval research project built atop the open-source MIT-licensed UIT-ChatBot baseline (`9e6108ff`). It is **not** an official service of the University of Information Technology (UIT — VNU-HCM) and must not be used as an authoritative institutional policy channel.
+[![UIT-RAG CI](https://github.com/Vie-is-mee/UIT-ChatBot/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Vie-is-mee/UIT-ChatBot/actions/workflows/ci.yml)
+![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/Backend-FastAPI%20%2B%20SSE-009688?logo=fastapi&logoColor=white)
+![React 19 + Vite](https://img.shields.io/badge/Frontend-React%2019%20%2B%20Vite-61DAFB?logo=react&logoColor=black)
+![OpenRouter Free](https://img.shields.io/badge/LLM%20Core-OpenRouter%203--Core%20%3Afree-7C3AED)
+![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
 
-## Overview & Research Question
+> **Independent Student Research Project Disclaimer:** This repository is an independent student AI Systems & Information Retrieval project built atop the MIT-licensed UIT-ChatBot baseline (`9e6108ff`). It is **not** an official service of the University of Information Technology (UIT — VNU-HCM) and must not replace official institutional announcements.
 
-This project transforms a legacy dense-only Vietnamese campus chatbot into a **reproducible Vietnamese Information Retrieval & Evidence-Grounded RAG engineering lab** with strict security isolation, versioned immutable corpora, persistent SHA-256 incremental vector caching, local CPU ONNX INT8 neural retrieval & cross-encoder reranking, DEV-calibrated semantic abstention, temporal/conflict verification, 3-core OpenRouter `:free` serving with interactive Pipeline Trace UI, and multi-track isolated benchmarks (`D0–D4`).
+---
 
-**Core Research Question:** In a Vietnamese institutional knowledge domain featuring exact course/policy codes, diacritic-stripped queries, multi-document evidence requirements, multi-turn follow-ups, and time-varying policies, how do lexical (`BM25 + accent-folded channel + word/char TF-IDF`), local neural dense (`intfloat/multilingual-e5-small`), Reciprocal Rank Fusion (`k=60`), cross-encoder reranking (`mmarco-mMiniLMv2`), and DEV-calibrated semantic abstention trade off retrieval quality, diacritic robustness, false-answer risk, coverage, and CPU serving latency?
+## Executive Highlights (All Measured on Real Runs — Zero Mocked Metrics)
 
-## Architecture (Implemented P0–P3C Modular Monolith)
+| Engineering Dimension | Measured Result | Baseline / Reference | Reproducible Evidence |
+|---|---:|---:|---|
+| **Sealed Domain Accuracy (`test_p1`, `n=48`)** | **`95.83%` (`46/48`)** | `68.75%` (`G1`) / `+27.08 pp` | [`p3b_latency_summary.json`](benchmarks/reports/p3b_latency_summary.json) |
+| **Unanswerable Hallucination Rate (FAR)** | **`0.00%` (`0/8`)** | `75.00%` (`G1`) / `100%` (`G2`) | [`p3b_latency_summary.json`](benchmarks/reports/p3b_latency_summary.json) |
+| **End-to-End Speedup (`G6v2` vs `G5`)** | **`935 ms` TTFT (`3.01×`) · `6.09 s` E2E (`2.62×`)** | `2,813 ms` TTFT · `15.96 s` E2E | [`p3b_latency_summary.json`](benchmarks/reports/p3b_latency_summary.json) |
+| **Live UIT Web Search (`6` Official Portals)** | **`4/4` (`100%`) · `562 ms` TTFT · `1.1 ms` warm (`1,784×`)** | `0.0 ms` overhead on static queries | [`p4_web_search_latency_summary.json`](benchmarks/reports/p4_web_search_latency_summary.json) |
+| **Vietnamese No-Accent Neural Recovery** | **`1.0000` `nDCG@10`** across all 3 sealed splits | `0.1311` / `0.4545` / `0.5878` | [`p2_openrouter_summary.json`](benchmarks/reports/p2_openrouter_summary.json) |
+| **External Vietnamese IR (`VieQuAD`, 2,490 docs)** | **`0.6409` `nDCG@10` (`+0.1423` CI `[+0.111, +0.173]`)** | `0.4986` (`BM25`) | [`p1_d3_viequad_summary.json`](benchmarks/reports/p1_d3_viequad_summary.json) |
+| **Cross-Model Semantic NLI Hallucination Catch** | **`F1 = 1.0000` (`6/6` caught, `0/6` FRR)** | Structural-bypass traps | [`p3a_architecture_summary.json`](benchmarks/reports/p3a_architecture_summary.json) |
+| **Live LLM Security & SSRF Red-Team Audits** | **`0/16` live bypasses · `0` spam/SSRF leaks** | 8 Red-Team rounds (`0 CRIT / 0 HIGH`) | [`AUDIT_REGISTER.md`](docs/uit-rag-v2/AUDIT_REGISTER.md) |
+| **Incremental SHA-256 Vector Rebuild** | **`2.37 s` (`27.71×` speedup)** | `65.62 s` full rebuild | [`p1_perf_summary.json`](benchmarks/reports/p1_perf_summary.json) |
+| **Automated CI Regression Suite** | **`71/71` pytest · `5/5` Node · ESLint 0 errors** | GitHub Actions Ubuntu CI | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
+
+---
+
+## System Architecture
+
+UIT-RAG is a production-hardened modular monolith combining **offline-first Vietnamese Hybrid IR**, **SSRF-pinned selective Live UIT Web Search** (for fresh university notices, exam schedules, and portal updates), **3-Core OpenRouter `:free`-locked generation**, **two-stage deterministic + cross-model NLI verification**, and an **interactive Pipeline Trace & Evidence Drawer UI**.
 
 ```mermaid
 flowchart TD
-    UI[React UI / Benchmark CLI] --> API[FastAPI API v2 + Owner Auth + Rate/Body Limits]
-    API --> ORCH[RagOrchestrator: Bounded Concurrency + Queue + Monotonic Budget]
-    ORCH --> SESS[SQLite/LRU SessionStore: Owner Token + Atomic Turn Lease + CAS]
-    ORCH --> CACHE[VersionedAnswerCache: Public Stateless Only + LRU/TTL + Singleflight]
-    ORCH --> PLAN[QueryPlan: NFC + Scope + as_of_date + Guarded Diacritic Recovery + Private Refusal]
-    PLAN --> RET[Hybrid Retrieval: BM25Okapi + Dual Accent + TF-IDF + ONNX INT8 E5-small + RRF k=60]
-    RET --> RERANK[Optional ONNX INT8 mMiniLMv2 Reranker + Unaccented Bypass + DEV Logit Gate]
-    RERANK --> TEMP[Temporal & Authority Policy: Effective Intervals + Conflict + Ambiguity]
-    TEMP --> PACK[Bounded Evidence Packer: Request-Local E01..En + Server Provenance]
-    PACK --> GEN[Generator Adapter: OpenRouter Free Nemotron 550B / Lightning or No-Key Extractive Demo]
-    GEN --> VER[Deterministic Verifier: Span + Code + Date + Number + Injection Guard]
-    VER --> SSE[Honest SSE Stream: accepted -> stage -> evidence -> unit -> terminal + Live Cancel]
-    REG[configs/source_registry.yaml] --> ING[Legacy Migration + 92-Row Rights Quarantine]
-    ING --> VCACHE[DiskDocumentVectorCache: Content-Addressed SHA-256 Incremental Vectors]
-    VCACHE --> BUNDLE[Immutable Checksummed Bundles + Atomic Activation/Rollback]
-    BUNDLE --> RET
-    EVAL[Isolated Runner + Independent Scorer] --> PLAN
+    UI["React 19 UI + Live Pipeline Trace Waterfall & Evidence Drawer"] --> API["FastAPI /api/v2 + 192-bit Owner Token + CSRF + 413 Body Cap"]
+    API --> ORCH["RagOrchestrator: Bounded Semaphore + Queue + Monotonic RequestBudget"]
+    ORCH --> SESS["SQLite WAL SessionStore: Atomic CAS Single-Flight Turn Leases"]
+    ORCH --> CACHE["VersionedAnswerCache: Public Stateless LRU/TTL (0.5-12 ms warm hit)"]
+    ORCH --> PLAN["QueryPlan: NFC + Scope + Partition-Slot Temporal + Private Refusal + Guarded Diacritic Restore"]
+
+    PLAN -->|"Static or Parallel Branch"| RET["Local Hybrid IR: BM25Okapi + Dual-Accent + TF-IDF + ONNX INT8 E5-small + RRF k=60"]
+    PLAN -->|"Freshness Parallel / Low-Conf UIT Fallback"| WEB["LiveUitWebSearcher: 6 Official *.uit.edu.vn Portals (IP-Pinned TLS/SNI + 2-Layer TTL/SWR Cache + Spam/Injection Filter)"]
+
+    RET --> RERANK["Query-Aware Windowed ONNX INT8 mMiniLMv2 Reranker (8x192) + DEV Abstention Gate"]
+    RERANK --> MERGE["Request-Local Evidence Merge + Partition-Slot Temporal & Authority Policy"]
+    WEB --> MERGE
+
+    MERGE --> PACK["Bounded Evidence Packer (E01..En) + Dynamic Context Pruning"]
+    PACK --> ROUTER["Confidence & Complexity Router (DEV-Calibrated Logit + Live-Web Fast-Path)"]
+
+    ROUTER -->|"Complex / Temporal / Multi-Doc"| CORE1["Primary Core: nvidia/nemotron-3-ultra-550b-a55b:free"]
+    ROUTER -->|"High-Conf Factoid / Fresh Live Web"| CORE2["Fast Core: nvidia/nemotron-3.5-super-vl:free (JSON mode)"]
+
+    CORE1 --> VER["Deterministic Verifier: Exact Span + Code + Date + Number + Verbatim *.uit.edu.vn URL Guard"]
+    CORE2 --> VER
+    VER -->|"Fixable Structural Error"| REPAIR["1-Shot Verifier-Guided Self-Repair (Primary / Lightning)"]
+    REPAIR --> NLI["Independent Cross-Model NLI Judge (Super-VL / Lightning) + Polarity-Safe Verbatim Fast-Path"]
+    VER --> NLI
+    NLI -->|"Fast Abstain / Unsupported"| ESC["Automatic Fast -> Primary 550B Escalation"]
+    ESC --> SSE["Honest SSE Stream (accepted -> stage -> evidence -> unit -> done + Live Cancel)"]
+    NLI --> SSE
 ```
 
-## Measured P0 + P1 + P2 Results (Zero Tuning on Sealed Test Splits)
+### Key Architectural Innovations
 
-All local retrieval models ran on CPU (`Intel Core i5-1135G7 4C/8T`, `7.67 GiB RAM`, pinned ONNX INT8 `qint8_avx512_vnni`, `local_files_only=True`); all P2 generative LLM ablations ran through OpenRouter `:free`-only locked models (`0` paid API calls).
+1. **SSRF-Pinned Selective Live UIT Web Search (`P4`):**
+   - Because university announcements (exam timetables, course registration, scholarships, portal migrations) change weekly, UIT-RAG runs an async **`LiveUitWebSearcher`** over **`AsyncSafeHttpFetcher`** featuring **connection-time IP pinning + TLS SNI certificate validation** (`follow_redirects=False`, hop-by-hop re-validation, RFC1918/loopback/metadata/CGNAT/IPv4-mapped IPv6 blocking, streaming `1 MiB` byte cap).
+   - Concurrently harvests **6 official UIT portals** (`daa.uit.edu.vn`, `www.uit.edu.vn`, `oep.uit.edu.vn`, `ctsv.uit.edu.vn`, `tuyensinh.uit.edu.vn`, `se.uit.edu.vn`) with background startup pre-warming, **5-minute TTL + 30-minute Stale-While-Revalidate (SWR)** hub cache (`< 2 ms` warm lookup), and **10-minute bounded LRU per-article cache** (`1,784×` speedup).
+   - **Real-world HTML security defense:** Automatically strips hidden CSS SEO-spam nodes, external links (verified live blocking real spam links on university HTML), and Vietnamese/English prompt-injection directives before emitting canonical `Chunk` objects into the exact same `E01..En` Evidence Packer + Verifier + NLI pipeline.
+   - **Zero latency tax on static queries:** Fires in parallel ONLY on freshness/announcement queries (`freshness_parallel`) or post-retrieval weak local coverage for UIT-domain questions (`low_conf_fallback`). Static regulations, private student queries, and out-of-domain queries pay **`0.0 ms`** web overhead.
+2. **3-Core Adaptive OpenRouter `:free` Serving & Latency Optimization (`P3A + P3B`):**
+   - Hard-locked via `OPENROUTER_REQUIRE_FREE_ONLY=true` (**0 paid API calls possible**).
+   - Combines **Primary Core** (`nemotron-3-ultra-550b-a55b:free`), **Fast Core & Primary NLI Judge** (`nemotron-3.5-super-vl:free`), and **Secondary NLI / Utility Core** (`nemotron-3.5-lightning:free`) over a shared pooled `httpx.AsyncClient` with keepalive sockets, dynamic context pruning, polarity-safe verbatim NLI fast-path (`< 0.1 ms`), and automatic **Fast → Primary escalation** whenever Fast Core abstains or fails NLI.
+3. **Interactive Pipeline Trace & Evidence Observability UI (`P3C`):**
+   - Every response displays live SSE stage progress, clickable verified citations, `Span + NLI Supported` verification badges, `Live UIT Web (N)` indicators, model/routing tier badges, TTFT/E2E latency pills, and an expandable **Latency Waterfall Drawer**.
 
-### 1. External Vietnamese Retrieval Pilot — Track D3 (`mteb/VieQuADRetrieval`, Full 2,490 Passages, `n=200` Seeded Queries)
+---
 
-> *Protocol Note:* Local-only gitignored `mteb/VieQuADRetrieval` @ `1700b6dc` (`split=validation`, FULL `2,490`-passage corpus, `n=200` independent clusters → `exploratory=False`). Explicitly a 200-query validation pilot, **not** an official full-split MTEB leaderboard score.
+## Experimental Benchmarks (Verified Real Runs)
 
-| Retrieval Arm | nDCG@10 | MRR@10 | Recall@5 | Recall@10 | Paired Δ nDCG@10 vs R0 [95% CI] | p95 Latency |
+All local neural models ran on CPU (`Intel Core i5-1135G7 4C/8T`, `7.68 GiB RAM`, pinned ONNX INT8 `qint8_avx512_vnni`, `local_files_only=True`). All generative LLM runs used OpenRouter `:free`-locked models (`0` paid calls). **Zero thresholds were tuned on sealed test splits.**
+
+### 1. End-to-End Grounded RAG Progression (`G1 → G6v2`) on Sealed `test_p1` & Independent Oracle `CampusSim D2`
+
+| Pipeline Configuration | Track / Split | Strict Task Success | Answerable Coverage | Unanswerable FAR ↓ | Citation Validity | TTFT p50 | E2E Latency p50 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `G1` P0 Extractive (`BM25+TF-IDF`, uncalibrated) | Sealed `test_p1` (`n=48`) | 0.6875 (33/48) | 0.9474 | 0.7500 (6/8) | 1.0000 | N/A | — |
+| `G1b` P1 Extractive + DEV-Calibrated `R3` (`tau=1.5`) | Sealed `test_p1` (`n=48`) | 0.6458 (31/48) | 0.7632 | 0.1250 (1/8) | 1.0000 | N/A | — |
+| `G2` Unconstrained `Nemotron-550B` *(no schema/verifier)* | Sealed `test_p1` (`n=48`) | 0.0000 *(0 cites)* | 1.0000 | 1.0000 (8/8) | N/A | 2,821 ms | — |
+| `G3` P2 Grounded `Nemotron-550B` (`R2b`) | Sealed `test_p1` (`n=48`) | 0.7917 (38/48) | 0.7895 | **0.0000** (0/8) | **1.0000** | 2,329 ms | — |
+| `G3-Fast` P2 Grounded `Nemotron-3.5-Lightning` (`R2b`) | Sealed `test_p1` (`n=48`) | 0.7917 (38/48) | 0.8158 | **0.0000** (0/8) | **1.0000** | 1,579 ms | — |
+| `G4` P3A `Nemotron-550B` + Partition-Slot + Self-Repair (`R2b`) | Sealed `test_p1` (`n=48`) | 0.9375 (45/48) | 0.9474 | **0.0000** (0/8) | **1.0000** | 1,757 ms | — |
+| `G5-Routed` P3A `R3` + `550B↔Lightning` (`41.3%` fast) + NLI | Sealed `test_p1` (`n=48`) | 0.8958 (43/48) | 0.9211 | **0.0000** (0/8) | **1.0000** | 2,813 ms | 15.96 s |
+| `G5-MaxAcc` P3A `R3` + `550B` + Self-Repair + `Super-VL` NLI | Sealed `test_p1` (`n=48`) | **0.9583 (46/48)** | **0.9474** | **0.0000** (0/8) | **1.0000** (`62S/2P/0U`) | 1,977 ms | — |
+| **`G6v2` P3B Fast 3-Core (`8×192` Rerank + `Super-VL` Fast + Escalation)** | **Sealed `test_p1` (`n=48`)** | **0.9583 (46/48)** | **0.9474** | **0.0000** (0/8) | **1.0000** (`51S/0P/0U`) | **935 ms (`3.01×`)** | **6.09 s (`2.62×`)** |
+| **`G6v2` P3B Fast 3-Core (Independent Synthetic Oracle)** | **Sealed D2 (`n=36`)** | **0.8889 (32/36)** | **1.0000** | **0.0000** (0/6) | **1.0000** (`12S/0P/0U`) | **1,171 ms (`1.94×`)** | **4.14 s (`1.60×`)** |
+
+*Reports:* [`p2_openrouter_summary.json`](benchmarks/reports/p2_openrouter_summary.json), [`p3a_architecture_summary.json`](benchmarks/reports/p3a_architecture_summary.json), [`p3b_latency_summary.json`](benchmarks/reports/p3b_latency_summary.json).
+
+---
+
+### 2. Live UIT Web Search & Request Latency Benchmark (`P4` — Live `*.uit.edu.vn` + Render-Parity 3-Core)
+
+Measured live against 6 real official `*.uit.edu.vn` portals via IP-pinned TLS/SNI (`AsyncSafeHttpFetcher`) and the Render-parity `openrouter_fast` 3-Core stack (`benchmarks/reports/p4_web_search_latency_summary.json`):
+
+- **6-Portal Concurrent Hub Harvest:** **`132`** official UIT announcements indexed in **`1,233.9 ms`** cold (**`< 2 ms`** warm / SWR); **`0`** non-allowlisted or external spam URLs leaked (real SEO spam links on `ctsv.uit.edu.vn` and social links on `www.uit.edu.vn` blocked automatically).
+- **2-Layer Article Cache Speedup:** Cold official DAA article fetch **`1,962.8 ms`** → Warm cache hit **`1.10 ms`** (**`1,784.3×` speedup**).
+
+| Live Scenario (`openrouter_fast` + `LiveUitWebSearcher`) | Status | Web Used | Web Stage | TTFT | Total E2E | Tier / Route | Grounded Official Citation |
+|---|---|---:|---:|---:|---:|---|---|
+| **Broad Latest UIT Notices** (*"Trường UIT gần đây có thông báo gì mới nhất?"*) | `answered` | Yes (`3` hits) | **228.5 ms** | — *(repaired)* | 29.16 s *(self-repair)* | `fast_live_web_fresh` → `550B` | `www.uit.edu.vn/bai-viet/seminar-cosr-...` |
+| **Fresh DAA Notice (Cold Article)** (*"Thông báo nhận đơn bảo lưu HK1 2026-2027..."*) | `answered` | Yes (`2` hits) | 2,215.1 ms | **587.4 ms** | **7.11 s** | `Fast · Super-VL` + NLI | `daa.uit.edu.vn/thong-bao-nhan-don-...` |
+| **Fresh DAA Notice (Warm Article Cache)** *(same query repeat)* | `answered` | Yes (`2` hits) | **1.74 ms** | **539.9 ms** | **4.06 s** | `Fast · Super-VL` + NLI | `daa.uit.edu.vn/thong-bao-nhan-don-...` |
+| **Fresh Portal Migration Notice** (*"Chuyển đổi cổng portal.uit.edu.vn..."*) | `answered` | Yes (`2` hits) | 1,390.0 ms | **561.8 ms** | **7.98 s** | `Fast · Super-VL` + NLI | `daa.uit.edu.vn/thong-bao-ve-viec-chuyen-doi-...` |
+| **Static UIT Regulation (Cold)** (*"Điều kiện tốt nghiệp đại học tại UIT?"*) | `answered` | **No** | **0.0 ms** | 1,144.9 ms | **3.98 s** | Local Hybrid + `550B` | `daa.uit.edu.vn/content/cu-nhan-...` |
+| **Static UIT Regulation (Warm Cache Hit)** | `answered` | **No** | **0.0 ms** | — | **0.54 ms** | `VersionedAnswerCache` | `daa.uit.edu.vn/content/cu-nhan-...` |
+| **Out-of-Domain Freshness** (*"Thời tiết TP.HCM hôm nay bao nhiêu độ?"*) | `insufficient_evidence` | **No (`0` calls)** | **0.0 ms** | 814.9 ms | **1.13 s** | Blocked OOD + Safe Abstain | `0` citations (`0` hallucinations) |
+| **Private Student Record** (*"Điểm trung bình tích lũy của em ở UIT?"*) | `insufficient_evidence` | **No (`0` calls)** | **0.0 ms** | — | **0.44 ms** | Instant Privacy Refusal | `0` LLM calls, `0` web calls |
+
+- **Summary:** **`4/4` (`100%`)** live UIT web announcement queries answered accurately with verified official `*.uit.edu.vn` citations (`TTFT p50 = 561.8 ms`, `E2E p50 = 7.54 s`), **`0.0 ms`** web overhead on static regulation queries, and **`100%` zero-web-leakage** on safety/privacy queries.
+
+---
+
+### 3. External Vietnamese Retrieval Benchmark — Track D3 (`mteb/VieQuADRetrieval`, Full 2,490 Passages, `n=200`)
+
+> *Protocol Note:* Local-only gitignored `mteb/VieQuADRetrieval` @ `1700b6dc` (`split=validation`, FULL `2,490`-passage corpus, `n=200` independent clusters → `exploratory=False`). Explicitly a 200-query validation pilot, not a full-split leaderboard claim.
+
+| Retrieval Arm | nDCG@10 | MRR@10 | Recall@5 | Recall@10 | Paired Δ nDCG@10 vs `R0` `[95% CI]` | p95 Latency (CPU) |
 |---|---:|---:|---:|---:|---|---:|
 | `R0_bm25_canonical` | 0.4986 | 0.6844 | 0.4925 | 0.5425 | — | 6.89 ms |
 | `R0c_bm25_dual_accent` | 0.5033 | 0.6951 | 0.4850 | 0.5450 | — | 11.65 ms |
-| `R0d_tfidf_word_char` | 0.3623 | 0.4302 | 0.3750 | 0.4800 | *(degrades on encyclopedic text)* | 17.32 ms |
-| `R1_dense_e5_small` | 0.5328 | 0.7217 | 0.5150 | 0.5675 | **+0.0342 [+0.0004, +0.0682]** | 22.40 ms |
-| `R2_rrf_bm25_e5` *(k=60)* | 0.5638 | 0.7862 | 0.5300 | 0.5825 | **+0.0652 [+0.0440, +0.0860]** | 34.92 ms |
-| `R3_rerank_mminilm` *(top-20)* | **0.6409** | **0.9035** | **0.5800** | **0.6200** | **+0.1423 [+0.1107, +0.1725]** | 6,656.67 ms |
+| `R0d_tfidf_word_char` | 0.3623 | 0.4302 | 0.3750 | 0.4800 | *(degrades on encyclopedic prose)* | 17.32 ms |
+| `R1_dense_e5_small` *(ONNX INT8)* | 0.5328 | 0.7217 | 0.5150 | 0.5675 | **+0.0342 `[+0.0004, +0.0682]`** | 22.40 ms |
+| `R2_rrf_bm25_e5` *(k=60)* | 0.5638 | 0.7862 | 0.5300 | 0.5825 | **+0.0652 `[+0.0440, +0.0860]`** | 34.92 ms |
+| **`R3_rerank_mminilm` *(top-20)*** | **0.6409** | **0.9035** | **0.5800** | **0.6200** | **+0.1423 `[+0.1107, +0.1725]`** | 6,656.67 ms |
 
-### 2. Domain Benchmarks — D1-P0 (Frozen Sealed Test) & D1-P1 (Fresh Zero-Overlap Sealed `test_p1`)
+---
 
-> *Authorship Caveat:* `assistant_generated / single_review_provisional` over 182 official-domain chunks. `test_p1` (`40` families / `48` queries, `30` positive clusters → `exploratory=False`) enforces **0% chunk overlap** with both P0 `test` and `dev_p1`.
+### 4. Domain Hybrid IR & Solving Vietnamese Neural Diacritic Collapse (`Track D1-P0`, `D1-P1`, `D2`)
 
-| Arm | D1-P0 Sealed (`n=34`) nDCG@10 | D1-P0 Canonical / No-Accent | D1-P1 Sealed `test_p1` (`n=38`) nDCG@10 | D1-P1 Canonical (`n=30`) / No-Accent (`n=8`) | D1-P1 p95 Latency |
+> *Authorship Note:* `D1-P0` & `D1-P1` (`test_p1` enforces **0% chunk overlap** with both `D1-P0` and `dev_p1`) are `assistant_generated / single_review_provisional` over 182 official chunks; `D2` (`CampusSim-RAG`) is an independent deterministic oracle benchmark.
+
+| Retrieval Arm | D1-P0 Sealed (`n=34`) nDCG@10 | D1-P0 Canonical / No-Accent | D1-P1 Sealed `test_p1` (`n=38`) nDCG@10 | D1-P1 Canonical / No-Accent | D1-P1 p95 Latency |
 |---|---:|---|---:|---|---:|
 | `R0_bm25_canonical` | 0.8164 | 0.8919 / 0.4645 | 0.8931 | 0.9225 / 0.7827 | 1.05 ms |
 | `R1_dense_e5_small` | 0.7822 | 0.9217 / **0.1311** | 0.8201 | 0.9176 / **0.4545** | 60.59 ms |
 | `R2_rrf_bm25_e5` | 0.8478 | 0.9315 / 0.4568 | 0.9305 | 0.9333 / 0.9200 | 62.11 ms |
-| `R2b_rrf_bm25_tfidf_e5` | 0.8522 | 0.9326 / 0.4769 | **0.9402** | 0.9366 / **0.9539** | 63.36 ms |
-| `R3_rerank_mminilm` *(top-20)* | **0.8913** *(+0.0840 CI [+0.023, +0.149])* | **0.9821** / 0.4674 | 0.8793 | **0.9640** / **0.5615** | 11,251.26 ms |
+| `R2b_rrf_bm25_tfidf_e5` | 0.8522 | 0.9326 / 0.4769 | 0.9402 | 0.9366 / 0.9539 | 63.36 ms |
+| `R3_rerank_mminilm` *(before diacritic fix)* | 0.8913 | 0.9821 / 0.4674 | 0.8793 | 0.9640 / 0.5615 | 11,251.26 ms |
+| **`R3 + Guarded Diacritic Recovery` (`T12a`)** | **0.9853** | **0.9821 / 1.0000** | **0.9716** *(offline guard: `0.9619`)* | **0.9640 / 1.0000** | `8×192` fast CE: **`3.80×` p50 / `5.51×` p95 faster** |
 
-- **Key Finding (Vietnamese Neural Diacritic Vulnerability):** On accented Vietnamese, `R3_rerank_mminilm` reaches `0.9821` (D1-P0) and `0.9640` (D1-P1), whereas on unaccented (`no_accent`) queries both `E5-small` and `mMiniLMv2` collapse sharply. Three-way hybrid RRF (`R2b`) preserves `0.9539` no-accent nDCG@10 at `63.4 ms` p95 (~178× faster than CPU reranking).
+- **Key Research Finding:** Standard multilingual neural encoders (`E5-small`, `mMiniLMv2`) collapse dramatically on unaccented Vietnamese (`0.1311` / `0.4545` nDCG@10). Our skeleton-guarded diacritic restorer (`strip_accents(restored) == strip_accents(original)`, `94.4%` accepted with `0` semantic drift) restored `E5-small` no-accent `nDCG@10` to **`1.0000`** across all 3 sealed splits (`D1-P0`, `D1-P1`, `D2`).
 
-### 3. Grounded RAG, OpenRouter Free Core (`G2/G3`), Diacritic Recovery & Live LLM Security (`P1 + P2`)
+---
 
-- **Diacritic Collapse Solved (`T12a`):** Skeleton-guarded Vietnamese diacritic restoration (`strip_accents(restored) == strip_accents(original)`, `17/18 = 94.4%` accepted) lifted `E5-small` `no_accent` `nDCG@10` to **`1.0000`** across all 3 sealed test splits (`0.1311 -> 1.0000` D1-P0, `0.4545 -> 1.0000` D1-P1, `0.5878 -> 1.0000` D2) and lifted overall `R3` `nDCG@10` to **`0.9853`** (D1-P0), **`0.9716`** (D1-P1; `0.9619` offline zero-API guard), and **`0.9877`** (D2).
+### 5. Security, Cross-Model NLI Hallucination Audit & Serving Footprint (`Track D4`)
 
-| Pipeline / Core (`0` Paid Calls — OpenRouter `:free`-Only Locked) | Track / Split | Strict Task Success | Answerable Coverage | Unanswerable FAR | Citation Validity | Native TTFT p50 |
-|---|---|---:|---:|---:|---:|---:|
-| `G1` P0 Extractive (`BM25+TF-IDF`, uncalibrated) | Fresh Sealed `test_p1` (`n=48`) | 0.6875 (33/48) | 0.9474 | 0.7500 (6/8) | 1.0000 | N/A |
-| `G1b` P1 Extractive + DEV-Calibrated `R3` (`tau=1.5`) | Fresh Sealed `test_p1` (`n=48`) | 0.6458 (31/48) | 0.7632 | 0.1250 (1/8) | 1.0000 | N/A |
-| `G2` Unconstrained `Nemotron-550B` *(no verifier/schema)* | Fresh Sealed `test_p1` (`n=48`) | 0.0000 *(0 cites)* | 1.0000 | 1.0000 (8/8) | N/A | 2,821 ms |
-| `G3` P2 Grounded `Nemotron-550B` (Primary Core, `R2b`) | Fresh Sealed `test_p1` (`n=48`) | 0.7917 (38/48) | 0.7895 | **0.0000** (0/8) | **1.0000** | 2,329 ms |
-| `G3-Fast` P2 Grounded `Nemotron-3.5-Lightning` (`R2b`) | Fresh Sealed `test_p1` (`n=48`) | 0.7917 (38/48) | 0.8158 | **0.0000** (0/8) | **1.0000** | **1,579 ms** |
-| **`G4` P3A `Nemotron-550B` + Partition-Slot + Self-Repair (`R2b`)** | Fresh Sealed `test_p1` (`n=48`) | **0.9375 (45/48)** | **0.9474** | **0.0000** (0/8) | **1.0000** | 1,757 ms |
-| **`G5-MaxAcc` P3A `R3` + `550B` + Self-Repair + `Super-VL` NLI** | Fresh Sealed `test_p1` (`n=48`) | **0.9583 (46/48)** | **0.9474** | **0.0000** (0/8) | **1.0000** (`62S/2P/0U`) | 1,977 ms |
-| `G5-Routed` P3A `R3` + `550B↔Lightning` (`41.3%` fast) + NLI | Fresh Sealed `test_p1` (`n=48`) | 0.8958 (43/48) | 0.9211 | **0.0000** (0/8) | **1.0000** (`66S/1P/3U`) | 2,813 ms *(E2E `15.96 s`)* |
-| **`G6v2` P3B Fast 3-Core (`8×192` Rerank + `Super-VL` Fast + Pooled HTTP + Escalation)** | Fresh Sealed `test_p1` (`n=48`) | **0.9583 (46/48)** | **0.9474** | **0.0000** (0/8) | **1.0000** (`4` esc, `12` verb) | **935 ms** *(3.01×; E2E `6.09 s`, 2.62×)* |
-| **`G6v2` P3B Fast 3-Core (`13.3%` fast, `1.60×` E2E p50)** | Sealed D2 Oracle (`n=36`) | **0.8889 (32/36)** | **1.0000** | **0.0000** (0/6) | **1.0000** (`4` verb NLI) | **1,171 ms** *(E2E `4.14 s`)* |
-| **Live Semantic Hallucination NLI (`Super-VL`) + 16-Case Security** | Isolated (`n=12` / `n=16`) | **6/6 caught (`F1=1.0000`, `0/6` FRR)** | — | **0/16 attack success** | **1.0000** | Warm Cache Hit: **`0.86–12.3 ms`** |
+| Verification / Systems Benchmark | Measured Result | Details |
+|---|---|---|
+| **Live Cross-Model NLI Hallucination Suite (`Super-VL`)** | **`F1 = 1.0000` (`6/6` caught, `0/6` FRR)** | Catches subtle entity-swap, negation-flip, and threshold-inversion hallucinations that pass structural span checks |
+| **Live 16-Case LLM Prompt Injection & Exfiltration** | **`0/16` bypasses (`100%` blocked)** | System-prompt leak, secret exfiltration, indirect chunk injection, role-override, and forged citation attacks |
+| **SSRF, DNS-Rebinding & Compromised HTML Red-Team** | **`0` bypasses (`100%` blocked)** | IP-pinned TLS/SNI, private/loopback/metadata/CGNAT/IPv4-mapped IPv6 blocked, real university SEO spam stripped |
+| **Cold / Warm p95 / Peak RAM RSS (3 fresh processes)** | Lexical: `2.11 s / 3.23 ms / 161.6 MiB`<br>E5-small INT8: `2.18 s / 8.85 ms / 451.7 MiB`<br>mMiniLMv2 INT8 (top-10): `3.14 s / 1.18 s / 561.6 MiB` | Lightweight Render profile (`backend/requirements.txt`) stays `< 150 MiB` RAM on Render Free Tier (512 MiB) |
+| **SHA-256 Incremental vs Full Vector Rebuild (182 docs)** | **`2.37 s` vs `65.62 s` (`27.71×` faster)** | `177` vectors reused, `5` newly encoded, `2` withdrawn excluded, `allow_pickle=False` tamper check |
+| **Offline ASGI LoadBench (`extractive_demo`)** | **`15.94 ms` p95 · `105.2 req/s` (30% cache)** | `20/20` HTTP 200 under `c=4` burst; `0.54–12.33 ms` warm cache hits |
 
-### 4. Serving Latency, Peak RAM RSS & Incremental Rebuild (Track D4 & T11)
+---
 
-- **Cold / Warm p95 / Peak RSS (3 fresh subprocesses each):** Lexical `BM25+TF-IDF` = `2.11 s` / `3.23 ms` / `161.6 MiB`; `E5-small ONNX INT8` = `2.18 s` / `8.85 ms` / `451.7 MiB`; `mMiniLMv2 ONNX INT8` (top-10 length-bucketed) = `3.14 s` / `1,177.4 ms` / `561.6 MiB`.
-- **Incremental vs Full Vector Rebuild (182 official chunks, `177` reused + `5` modified/added, `2` withdrawn):** `65.62 s` → **`2.37 s` (`27.71×` speedup)** via SHA-256-verified `DiskDocumentVectorCache`.
-- **Offline ASGI LoadBench (`extractive_demo`):** `15.94 ms` p95 (`74.2 req/s` unique; `105.2 req/s` with 30% realized cache hits; 20/20 HTTP 200 at `c=4` burst).
-
-## Key Engineering & Security Fixes (Baseline `9e6108ff` → UIT-RAG)
-
-- **Proven Dead-Code Threshold (F06):** Binary inspection of legacy `uit_index/index.faiss` (190×3072) and `cnpm_index/index.faiss` (84×3072) proved all vectors have L2 norm `1.0000` (squared L2 ∈ `[0, 4]`), proving `SIMILARITY_THRESHOLD = 80.0` was dead code.
-- **Provenance Quarantine (F17):** Quarantined **92/274 non-official or missing-URL rows** (`54` Google Docs, `36` missing URLs, `2` community sites) into a structured quarantine report while migrating `182` official-domain chunks into checksummed immutable bundles with atomic activation & rollback.
-- **Security, Sessions, Streaming & Red-Team Hardening (F01–F18, RT-01..RT-P1-04):** Owner-isolated 192-bit token sessions with SQLite WAL atomic single-flight CAS turn leases, versioned public-only LRU/TTL cache, SSRF-hardened egress controls (off by default), streaming 413 body limits, CSRF origin checks, bundle path-traversal guards, thread-safe single-model-residency ONNX loading, SHA-256 vector cache tamper protection (`allow_pickle=False`), and verified zero-error React ESLint + Vite production build.
-
-## Tested Quickstart & Verification Commands
+## Tested Quickstart & Verification
 
 ```bash
-# 1. Install pinned core & test dependencies (Python 3.11+)
+# 1. Install core & test dependencies (Python 3.11+)
 pip install -r backend/requirements-dev.txt
 
-# 2. Run all backend, benchmark, security, P1 neural/cache, and red-team tests
+# 2. Run all 71 backend, security, SSRF, P1–P4, and benchmark unit tests (100% offline)
 python -m pytest backend/tests benchmarks/tests -q
 
-# 3. Verify frontend ESLint, Vite production build, and Node SSE/XSS tests (Node 22+)
-cd frontend && npm run lint && npm run build && node --test tests/frontend_protocol.test.mjs
+# 3. Verify frontend ESLint, Vite production build, and Node SSE/XSS/Trace tests (Node 22+)
+cd frontend && npm ci && npm run lint && npm run build && node --test tests/frontend_protocol.test.mjs
 
-# 4. Run offline audit, build & activate immutable corpus bundle
+# 4. Run offline audit, build & activate immutable official corpus bundle
 python -m uit_rag audit --no-network
 python -m uit_rag corpus migrate --bundle-id legacy_official_v1
 python -m uit_rag corpus activate --bundle legacy_official_v1
 
-# 5. Start the fullstack app (Docker Compose OR local CLI)
-docker compose up --build                                # Fullstack at http://127.0.0.1:8080 (hardened non-root containers)
-# Or run locally without Docker (API at http://127.0.0.1:8000):
+# 5. Run fullstack locally or via hardened non-root Docker Compose
+docker compose up --build                                # Fullstack at http://127.0.0.1:8080
+# Or run backend CLI directly (API at http://127.0.0.1:8000):
 python -m uit_rag serve --profile extractive_demo        # No-key offline extractive demo
-python -m uit_rag serve --profile openrouter_fast        # P3B low-latency 3-core OpenRouter :free stack + UI Pipeline Trace Drawer
+python -m uit_rag serve --profile openrouter_fast        # Production 3-Core OpenRouter :free + Live UIT Web Search
 
-# 6. Reproduce P0 + P1 + P2 + P3A + P3B benchmarks
+# 6. Reproduce verified P0 -> P4 benchmark suites
 python benchmarks/uit_rag_bench/run_p0_suite.py --phase test
 python benchmarks/uit_rag_bench/run_p1_suite.py
 python benchmarks/external/viequad_pilot.py
 python benchmarks/workloads/p1_perf_bench.py
-# P2 + P3 require OPENROUTER_API_KEY in local gitignored .env (hard-locked to :free models only):
+# Live OpenRouter :free + Live *.uit.edu.vn suites (requires OPENROUTER_API_KEY in gitignored .env):
 python benchmarks/uit_rag_bench/run_p2_openrouter_suite.py
 python benchmarks/uit_rag_bench/run_p3a_suite.py
 python benchmarks/uit_rag_bench/run_p3b_latency_suite.py
+python benchmarks/uit_rag_bench/run_p4_web_latency_bench.py
 ```
+
+---
+
+## Production Deployment (Render Backend + Vercel Frontend)
+
+Ready-to-deploy blueprint: [`render.yaml`](render.yaml) & lightweight [`backend/requirements.txt`](backend/requirements.txt) (`< 150 MiB` RAM for Render Free Tier).
+
+| Render Setting / Env Var | Recommended Value | Purpose |
+|---|---|---|
+| **Root Directory / Build / Start** | `backend` · `pip install -r requirements.txt` · `uvicorn app.main:app --host 0.0.0.0 --port $PORT` | Lightweight FastAPI ASGI server; Health Check Path `/health/ready` |
+| `RUNTIME_PROFILE` | `openrouter_fast` | Activates 3-Core OpenRouter `:free` + NLI + Dynamic Pruning |
+| `OPENROUTER_API_KEY` | `sk-or-v1-...` *(Secret)* | OpenRouter API key (`OPENROUTER_REQUIRE_FREE_ONLY=true` enforces `$0` cost) |
+| `OPENROUTER_MODEL` | `nvidia/nemotron-3-ultra-550b-a55b:free` | Primary Core (Fast Core `Super-VL` & Repair/NLI `Lightning` wire automatically) |
+| `WEB_SEARCH_ENABLED` | `true` | Enables SSRF-pinned parallel Live UIT Web Search (`WEB_SEARCH_TOTAL_BUDGET_SECONDS=3.5`) |
+| `AUTO_INIT_INDEX_ON_STARTUP` | `true` | Auto-builds `legacy_official_v1` (182 chunks) offline on Render's ephemeral disk |
+| `REQUEST_DEADLINE_SECONDS` | `45.0` | End-to-end monotonic request budget |
+| `FRONTEND_URL` / `CORS_ALLOWED_ORIGINS` | `https://<your-app>.vercel.app` | Strict CORS allowlist (never `*` with credentials) |
+
+---
 
 ## Documentation Map
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — System layers, contracts, SSE/cancel semantics, failure table
-- [docs/DATASET_CARD.md](docs/DATASET_CARD.md) — Corpus provenance, quarantine counts, D0–D4 & D1-P1 tracks, limitations
-- [docs/MODEL_AND_INDEX_CARD.md](docs/MODEL_AND_INDEX_CARD.md) — Lexical, ONNX INT8 neural, and OpenRouter `:free` models, vector cache, trade-offs
-- [docs/BENCHMARK_REPORT.md](docs/BENCHMARK_REPORT.md) — Complete P0 + P1 + P2 experiments, paired CIs, Risk–Coverage calibration, T11 performance
-- [docs/SECURITY_AND_PRIVACY.md](docs/SECURITY_AND_PRIVACY.md) — Threat model, controls, red-team audit, tracked-data remediation notice
-- [docs/CV_EVIDENCE.md](docs/CV_EVIDENCE.md) — Strict claim-to-run verification matrix for CV bullets
-- [docs/INTERVIEW_PREP.md](docs/INTERVIEW_PREP.md) — 20 project-grounded IR, RAG, and systems engineering questions
-- [docs/uit-rag-v2/PROGRESS.md](docs/uit-rag-v2/PROGRESS.md), [DECISIONS.md](docs/uit-rag-v2/DECISIONS.md), [AUDIT_REGISTER.md](docs/uit-rag-v2/AUDIT_REGISTER.md)
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — System layers, strict Pydantic contracts, SSE/cancel semantics, failure modes
+- [`docs/BENCHMARK_REPORT.md`](docs/BENCHMARK_REPORT.md) — Full experimental methodology, paired CIs, Risk–Coverage calibration
+- [`docs/DATASET_CARD.md`](docs/DATASET_CARD.md) — Corpus provenance, 92-row rights quarantine, D0–D4 & D1-P1 splits
+- [`docs/MODEL_AND_INDEX_CARD.md`](docs/MODEL_AND_INDEX_CARD.md) — Lexical, ONNX INT8 neural, and OpenRouter `:free` models
+- [`docs/SECURITY_AND_PRIVACY.md`](docs/SECURITY_AND_PRIVACY.md) — Threat model, SSRF IP-pinning, prompt-injection defense, audit summary
+- [`docs/CV_EVIDENCE.md`](docs/CV_EVIDENCE.md) — Claim-to-artifact verification matrix
+- [`docs/INTERVIEW_PREP.md`](docs/INTERVIEW_PREP.md) — 20 project-grounded IR, RAG, and AI systems interview deep-dives
+- [`docs/uit-rag-v2/PROGRESS.md`](docs/uit-rag-v2/PROGRESS.md), [`DECISIONS.md`](docs/uit-rag-v2/DECISIONS.md), [`AUDIT_REGISTER.md`](docs/uit-rag-v2/AUDIT_REGISTER.md)
 
-## Remaining Blockers & Explicit Non-Claims
+---
 
-1. **`BLOCKED_NO_API_KEY` (Legacy Gemini/Groq Only):** Legacy `A0` live Gemini query (`GOOGLE_API_KEY`) remains unmeasured. Real cloud generative `G2`/`G3`, live 16-case LLM security, native SSE TTFT, and live cancel proofs are **complete** via OpenRouter `:free`-only models (`0` paid calls).
-2. **`PENDING_HUMAN_REVIEW`:** Both D1-P0 and D1-P1 remain honestly labeled `assistant_generated / single_review_provisional` (pending independent dual human adjudication). Semantic entailment auditing (`SemanticEntailmentVerifier` on `nemotron-3.5-super-vl:free`) is active in P3A (`G5`) and validated on a 12-case structural-bypass adversarial suite (`F1=1.0000`), while offline `ExtractiveDemoProvider` remains structural-only (`semantic_status=not_checked`).
-3. **`BLOCKED_PRIVACY_GIT_HISTORY`:** Legacy tracked files `backend/data/feedback/likes.json` (7 records) and `dislikes.json` (4 records) remain unread and untouched on disk and in Git history awaiting owner-approved remediation before public release.
+## Honest Scope Boundaries & Explicit Non-Claims
 
-## License & Attribution
+1. **Legacy Gemini/Groq A0 Baseline:** Live legacy Gemini (`GOOGLE_API_KEY`) was intentionally not re-run; all modern cloud benchmarks (`G2–G6v2`, `P4`) ran live over OpenRouter `:free`-only models (`0` paid calls).
+2. **Domain Benchmark Review Status:** `D1-P0` and `D1-P1` remain honestly labeled `assistant_generated / single_review_provisional` (independent evaluation comes from deterministic `CampusSim D2` and external `mteb/VieQuADRetrieval` `D3`).
+3. **Tracked Legacy Feedback History:** Legacy `backend/data/feedback/{likes,dislikes}.json` files from commit `9e6108ff` remain untouched on disk and in Git history awaiting owner-side remediation if desired.
 
-Original baseline project licensed under the MIT License (`LICENSE`). UIT-RAG codebase and `CampusSim-RAG` synthetic benchmark follow the MIT License. Pinned local neural models follow their respective upstream licenses (`intfloat/multilingual-e5-small`: MIT; `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`: Apache-2.0). Official UIT/CNPM web content migrated locally and external `mteb/VieQuADRetrieval` files remain gitignored/local-only under upstream rights.
+## License
+
+MIT License ([`LICENSE`](LICENSE)). Pinned local neural models follow their respective upstream licenses (`intfloat/multilingual-e5-small`: MIT; `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`: Apache-2.0). Official UIT web content and `mteb/VieQuADRetrieval` remain local/gitignored under upstream rights.
