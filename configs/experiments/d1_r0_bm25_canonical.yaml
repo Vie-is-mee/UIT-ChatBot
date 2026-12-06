@@ -1,0 +1,9 @@
+# Versioned P0 retrieval experiment configs (CampusSim-RAG D2 & UIT-RAGBench Pilot D1)
+dataset_id: uit_rag_bench_pilot_p0
+dataset_dir: benchmarks/uit_rag_bench/datasets/uit_domain_pilot_p0
+corpus_source: legacy_official_182
+arm_name: R0_bm25_canonical
+top_k: 20
+rrf_k: 60
+accent_alias_weight: 0.0
+use_query_rewrite: true

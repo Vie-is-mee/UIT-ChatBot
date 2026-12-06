@@ -1,0 +1,8 @@
+dataset_id: campussim_rag_p0
+dataset_dir: benchmarks/uit_rag_bench/datasets/campussim_p0
+corpus_source: campussim
+arm_name: R0c_bm25_dual_accent
+top_k: 20
+rrf_k: 60
+accent_alias_weight: 0.35
+use_query_rewrite: true

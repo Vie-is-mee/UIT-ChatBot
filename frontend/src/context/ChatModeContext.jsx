@@ -1,14 +1,13 @@
-import React, { createContext, useState, useCallback } from 'react';
-// Use built-in crypto.randomUUID() — no extra dependency needed
-const uuidv4 = () => crypto.randomUUID();
-import { clearSession } from '../api';
+import { useState, useCallback } from 'react';
+import { createServerSession, deleteServerSession } from '../api';
+import { ChatModeContext } from './chatModeCtx';
 
-export const ChatModeContext = createContext();
-
-// Mỗi scope (uit / cnpm) có session + messages riêng biệt
+// Server-issued session credentials kept strictly in React memory (never localStorage)
 const freshState = (defaultYear) => ({
   messages: [],
-  sessionId: uuidv4(),
+  sessionId: null,
+  ownerToken: null,
+  revision: 0,
   focusYear: defaultYear,
 });
 
@@ -17,18 +16,47 @@ export const ChatModeProvider = ({ children }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [pendingQuery, setPendingQuery] = useState(null);
 
-  // Lưu riêng state của từng mode để đổi qua lại không mất lịch sử
-  const [uitState,  setUitState]  = useState(() => freshState('2006'));
+  const [uitState, setUitState] = useState(() => freshState('2006'));
   const [cnpmState, setCnpmState] = useState(() => freshState('2008'));
 
-  // Helper lấy state của mode hiện tại
   const currentState = mode === 'uit' ? uitState : cnpmState;
   const setCurrentState = useCallback(
     (updater) => (mode === 'uit' ? setUitState : setCnpmState)(updater),
     [mode]
   );
 
-  // Thêm tin nhắn vào state của mode hiện tại
+  const ensureSession = useCallback(async () => {
+    if (currentState.sessionId && currentState.ownerToken) {
+      return {
+        sessionId: currentState.sessionId,
+        ownerToken: currentState.ownerToken,
+        revision: currentState.revision,
+      };
+    }
+    try {
+      const created = await createServerSession();
+      setCurrentState((prev) => ({
+        ...prev,
+        sessionId: created.session_id,
+        ownerToken: created.owner_token,
+        revision: created.revision ?? 0,
+      }));
+      return {
+        sessionId: created.session_id,
+        ownerToken: created.owner_token,
+        revision: created.revision ?? 0,
+      };
+    } catch {
+      // Fallback to stateless public chat if session creation fails
+      return { sessionId: null, ownerToken: null, revision: null };
+    }
+  }, [currentState.sessionId, currentState.ownerToken, currentState.revision, setCurrentState]);
+
+  const updateRevision = useCallback((nextRev) => {
+    if (typeof nextRev !== 'number') return;
+    setCurrentState((prev) => ({ ...prev, revision: nextRev }));
+  }, [setCurrentState]);
+
   const addMessage = useCallback((msg) => {
     setCurrentState((prev) => ({ ...prev, messages: [...prev.messages, msg] }));
   }, [setCurrentState]);
@@ -37,52 +65,61 @@ export const ChatModeProvider = ({ children }) => {
     setCurrentState((prev) => ({ ...prev, focusYear: year }));
   }, [setCurrentState]);
 
-  // Đẩy 1 câu hỏi vào hàng đợi để ChatBox xử lý qua pipeline streaming
   const askQuery = useCallback((q) => {
     if (!q) return;
     setPendingQuery({ q, ts: Date.now() });
   }, []);
   const consumePendingQuery = useCallback(() => setPendingQuery(null), []);
 
-  // Đổi mode — lịch sử của mode cũ được GIỮ LẠI
   const switchMode = useCallback((newMode) => {
     if (newMode === mode) return;
     setMode(newMode);
     setIsLoading(false);
   }, [mode]);
 
-  // Cắt lịch sử từ index trở xuống + reset sessionId (dùng khi chỉnh sửa câu hỏi cũ)
+  // Branch clean server session on message edit (never drift client/server history)
   const editFromMessage = useCallback((index) => {
-    const oldSessionId = currentState.sessionId;
-    clearSession(oldSessionId).catch(() => {});
+    const oldSid = currentState.sessionId;
+    const oldTok = currentState.ownerToken;
+    if (oldSid && oldTok) {
+      deleteServerSession(oldSid, oldTok).catch(() => {});
+    }
     setCurrentState((prev) => ({
       ...prev,
       messages: prev.messages.slice(0, index),
-      sessionId: uuidv4(),
+      sessionId: null,
+      ownerToken: null,
+      revision: 0,
     }));
-  }, [currentState.sessionId, setCurrentState]);
+  }, [currentState.sessionId, currentState.ownerToken, setCurrentState]);
 
-  // Tạo cuộc trò chuyện mới trong mode hiện tại
   const startNewSession = useCallback(async () => {
-    const oldSessionId = currentState.sessionId;
-    // Xoá lịch sử phía backend (best-effort)
-    await clearSession(oldSessionId);
-    // Reset state (messages + sessionId mới)
+    const oldSid = currentState.sessionId;
+    const oldTok = currentState.ownerToken;
+    if (oldSid && oldTok) {
+      await deleteServerSession(oldSid, oldTok);
+    }
     setCurrentState({
       messages: [],
-      sessionId: uuidv4(),
+      sessionId: null,
+      ownerToken: null,
+      revision: 0,
       focusYear: mode === 'uit' ? '2006' : '2008',
     });
     setIsLoading(false);
-  }, [mode, currentState.sessionId, setCurrentState]);
+  }, [mode, currentState.sessionId, currentState.ownerToken, setCurrentState]);
 
   return (
     <ChatModeContext.Provider value={{
       mode,
       switchMode,
-      messages:    currentState.messages,
-      sessionId:   currentState.sessionId,
-      focusYear:   currentState.focusYear,
+      messages: currentState.messages,
+      sessionId: currentState.sessionId,
+      ownerToken: currentState.ownerToken,
+      revision: currentState.revision,
+      focusYear: currentState.focusYear,
+      ensureSession,
+      updateRevision,
       addMessage,
       setFocusYear,
       isLoading,

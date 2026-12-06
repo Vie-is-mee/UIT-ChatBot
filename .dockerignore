@@ -1,0 +1,20 @@
+# Never bake secrets, user feedback, caches, or benchmark run outputs into Docker images
+.git/
+.gitignore
+.env
+.env.*
+!.env.example
+backend/data/feedback/
+data/v2/runtime/
+data/v2/staging/
+data/v2/bundles/
+data/external/
+runs/
+frontend/node_modules/
+frontend/dist/
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/
+.venv/
+venv/
+*.log

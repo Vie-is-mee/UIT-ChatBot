@@ -1,5 +1,5 @@
-import React, { useContext, useState } from 'react';
-import { ChatModeContext } from '../context/ChatModeContext';
+import { useContext, useState } from 'react';
+import { ChatModeContext } from '../context/chatModeCtx';
 import { sendChatMessage } from '../api';
 
 export default function WelcomeScreen() {

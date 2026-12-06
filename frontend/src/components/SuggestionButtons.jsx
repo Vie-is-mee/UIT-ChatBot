@@ -1,4 +1,3 @@
-import React from 'react';
 import { Calendar, Trophy, GraduationCap, RefreshCw, ChevronRight } from 'lucide-react';
 
 export default function SuggestionButtons({ suggestions, onSelect, isUIT }) {

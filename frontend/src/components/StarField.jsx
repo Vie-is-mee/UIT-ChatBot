@@ -1,28 +1,44 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 export default function StarField({ pal, density = 220 }) {
-  const stars = useMemo(() => Array.from({ length: density }, () => {
-    const r = Math.random();
-    const tier = r < 0.04 ? 'beacon' : r < 0.18 ? 'bright' : 'dim';
-    const sizes = { beacon: 2.2 + Math.random() * 1.4, bright: 1.4 + Math.random() * 0.9, dim: 0.4 + Math.random() * 0.8 };
-    return {
-      x: Math.random() * 100, y: Math.random() * 100,
-      s: sizes[tier], tier,
-      hue: Math.random() < 0.15 ? 'gold' : Math.random() < 0.3 ? 'blue' : 'white',
-      o: tier === 'beacon' ? 0.9 : tier === 'bright' ? 0.65 + Math.random() * 0.3 : 0.18 + Math.random() * 0.4,
-      d: 2 + Math.random() * 5,
-      delay: Math.random() * 6,
-    };
-  }), [density]);
+  const stars = useMemo(() => {
+    const rand = mulberry32(20261205 ^ density);
+    return Array.from({ length: density }, () => {
+      const r = rand();
+      const tier = r < 0.04 ? 'beacon' : r < 0.18 ? 'bright' : 'dim';
+      const sizes = { beacon: 2.2 + rand() * 1.4, bright: 1.4 + rand() * 0.9, dim: 0.4 + rand() * 0.8 };
+      return {
+        x: rand() * 100, y: rand() * 100,
+        s: sizes[tier], tier,
+        hue: rand() < 0.15 ? 'gold' : rand() < 0.3 ? 'blue' : 'white',
+        o: tier === 'beacon' ? 0.9 : tier === 'bright' ? 0.65 + rand() * 0.3 : 0.18 + rand() * 0.4,
+        d: 2 + rand() * 5,
+        delay: rand() * 6,
+      };
+    });
+  }, [density]);
 
-  const comets = useMemo(() => Array.from({ length: 5 }, (_, i) => ({
-    top: 5 + Math.random() * 70,
-    left: -10 + Math.random() * 30,
-    delay: i * 4 + Math.random() * 8,
-    duration: 6 + Math.random() * 5,
-    angle: -18 + Math.random() * 10,
-    len: 80 + Math.random() * 120,
-  })), []);
+  const comets = useMemo(() => {
+    const rand = mulberry32(99012026);
+    return Array.from({ length: 5 }, (_, i) => ({
+      top: 5 + rand() * 70,
+      left: -10 + rand() * 30,
+      delay: i * 4 + rand() * 8,
+      duration: 6 + rand() * 5,
+      angle: -18 + rand() * 10,
+      len: 80 + rand() * 120,
+    }));
+  }, []);
 
   const base = { position: 'fixed', inset: 0, pointerEvents: 'none', overflow: 'hidden', zIndex: 0 };
 

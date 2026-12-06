@@ -34,3 +34,16 @@ lerna-debug.log*
 *.njsproj
 *.sln
 *.sw?
+
+# UIT-RAG generated bundles, runtime stores, caches, and large raw benchmark run outputs
+.pytest_cache/
+.ruff_cache/
+data/v2/
+backend/data/v2/
+*.db
+*.sqlite3
+data/external/
+runs/*
+!runs/baseline_a0_freeze/
+runs/baseline_a0_freeze/*
+!runs/baseline_a0_freeze/run_manifest.json

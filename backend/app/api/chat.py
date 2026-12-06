@@ -1,284 +1,137 @@
+"""Secure compatibility adapter for legacy /api/v1/chat and /api/v1/chat/stream (fixes F07, F08).
+
+Delegates to V2 RagOrchestrator — zero blocking sync calls, zero artificial sleeps, zero fake typing.
+"""
+from __future__ import annotations
+
+import json
+from typing import List, Optional
+
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, field_validator
-from typing import List, Optional, Dict
-import uuid
-import asyncio
-import json
-import time
-from collections import defaultdict
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.services.rag import generate_answer, detect_scope, _is_realtime_query
-from app.services import session as session_svc
-from app.utils.sanitize import clean_and_validate_input
-from app.utils.logger import app_logger
-from app.config import settings
+from app.api.v2 import _get_orchestrator, _get_rate_limiter, _raise_http_for_rag_error, extract_owner_token
+from app.core.contracts import ScopeValue, normalize_nfc
+from app.core.errors import RagError
 
 router = APIRouter()
 
-# ── Rate Limiting & Concurrency control ────────────────────────────────────────
-_rate_store: Dict[str, list] = defaultdict(list)
-_concurrency_semaphore = asyncio.Semaphore(2)
 
-def _check_rate_limit(ip: str) -> bool:
-    now = time.time()
-    window = settings.RATE_LIMIT_WINDOW_SECONDS
-    _rate_store[ip] = [t for t in _rate_store[ip] if now - t < window]
-    if len(_rate_store[ip]) >= settings.RATE_LIMIT_MAX_REQUESTS:
-        return False
-    _rate_store[ip].append(now)
-    return True
-
-
-# ── Schemas ───────────────────────────────────────────────────────────────────
-
-class ChatRequest(BaseModel):
-    message: str
+class LegacyChatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    message: str = Field(min_length=1, max_length=1000)
     scope: Optional[str] = "auto"
     is_first_message: bool = True
-    session_id: Optional[str] = None
+    session_id: Optional[str] = Field(default=None, max_length=128)
+
+    @field_validator("message")
+    @classmethod
+    def validate_message(cls, v: str) -> str:
+        norm = normalize_nfc(v).strip()
+        if not norm:
+            raise ValueError("message must not be blank")
+        return norm
 
     @field_validator("scope")
     @classmethod
-    def validate_scope(cls, v):
-        if v not in {"auto", "uit", "cnpm"}:
-            raise ValueError("scope phai la mot trong: auto, uit, cnpm")
-        return v
+    def validate_scope(cls, v: Optional[str]) -> str:
+        val = v or "auto"
+        if val not in {"auto", "uit", "cnpm"}:
+            raise ValueError("scope must be one of: auto, uit, cnpm")
+        return val
 
 
-class ChatResponse(BaseModel):
+class LegacyChatResponse(BaseModel):
     message_id: str
     answer: str
     sources: List[dict]
     suggestions: List[str]
     detected_scope: str
+    status: str
+    provider_mode: str
 
 
-# ── Thinking stage helpers ─────────────────────────────────────────────────────
-
-def _thinking_message(stage: str, query: str) -> str:
-    lower = query.lower()
-    if stage == "analyzing":
-        if any(w in lower for w in ["tai sao", "vi sao", "ly do", "tại sao", "vì sao"]):
-            return "Đang phân tích câu hỏi..."
-        if any(w in lower for w in ["so sanh", "khac nhau", "giong", "so sánh", "khác nhau"]):
-            return "Đang xác định trọng tâm câu hỏi..."
-        return "Đang đọc và phân tích yêu cầu..."
-    if stage == "searching":
-        if any(w in lower for w in ["lich su", "thanh lap", "ra doi", "lịch sử", "thành lập", "ra đời"]):
-            return "Đang tra cứu lịch sử..."
-        if any(w in lower for w in ["thanh tuu", "giai thuong", "thanh ich", "thành tựu", "giải thưởng"]):
-            return "Đang tìm kiếm thành tựu và dấu ấn..."
-        if any(w in lower for w in ["sinh vien", "hoc phi", "ky tuc", "sinh viên", "học phí"]):
-            return "Đang tìm thông tin sinh viên..."
-        if any(w in lower for w in ["nganh", "chuong trinh", "dao tao", "ngành", "đào tạo"]):
-            return "Đang tra cứu chương trình đào tạo..."
-        if any(w in lower for w in ["giang vien", "giao vien", "tien si", "giảng viên", "tiến sĩ"]):
-            return "Đang tìm thông tin giảng viên..."
-        if any(w in lower for w in ["doanh nghiep", "doi tac", "hop tac", "doanh nghiệp", "đối tác"]):
-            return "Đang tra cứu đối tác doanh nghiệp..."
-        return "Đang tìm kiếm trong cơ sở dữ liệu..."
-    if stage == "web_searching":
-        return "Đang tìm kiếm thông tin trực tuyến..."
-    if stage == "found":
-        return "Đã tìm thấy thông tin liên quan"
-    if stage == "generating":
-        if any(w in lower for w in ["ke", "cau chuyen", "hanh trinh", "kể", "câu chuyện", "hành trình"]):
-            return "Đang soạn câu chuyện..."
-        if any(w in lower for w in ["giai thich", "tai sao", "vi sao", "giải thích", "tại sao"]):
-            return "Đang soạn giải thích..."
-        return "Đang soạn câu trả lời..."
-    return "Đang xử lý..."
-
-
-def _sse(data: dict) -> str:
-    return f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
-
-
-# ── Endpoint /chat (giữ nguyên) ────────────────────────────────────────────────
-
-@router.post("/chat", response_model=ChatResponse)
-async def chat_with_bot(request: ChatRequest, http_request: Request):
-    client_ip = getattr(http_request.client, "host", "unknown")
-    if not _check_rate_limit(client_ip):
-        raise HTTPException(
-            status_code=429,
-            detail=f"Ban dang gui qua nhieu yeu cau. Thu lai sau {settings.RATE_LIMIT_WINDOW_SECONDS} giay."
-        )
-
-    async with _concurrency_semaphore:
-        app_logger.info(
-            f"Chat | scope={request.scope} | "
-            f"session={str(request.session_id)[:8] if request.session_id else 'none'} | "
-            f"msg={request.message[:60]}"
-        )
-
-    is_groq = not settings.LLM_MODEL.startswith("models/")
-    default_key = settings.GROQ_API_KEY if is_groq else settings.GOOGLE_API_KEY
-    api_key = http_request.headers.get("X-API-Key", "").strip() or default_key
-    if not api_key:
-        provider = "Groq" if is_groq else "Google"
-        raise HTTPException(status_code=401, detail=f"Vui long cung cap {provider} API key.")
+@router.post("/chat", response_model=LegacyChatResponse)
+async def chat_v1_compat(body: LegacyChatRequest, request: Request):
+    limiter = _get_rate_limiter(request)
+    orch = _get_orchestrator(request)
+    owner_token = extract_owner_token(request)
+    is_byok = bool(request.headers.get("X-API-Key", "").strip())
 
     try:
-        safe_msg = clean_and_validate_input(request.message)
-
-        history = None
-        if request.session_id:
-            raw = session_svc.get_history(request.session_id)
-            if raw:
-                history = raw
-
-        rag_result = generate_answer(
-            query=safe_msg,
-            current_scope=request.scope,
-            is_first_message=request.is_first_message,
-            conversation_history=history,
-            api_key=api_key,
+        limiter.check(getattr(request.client, "host", None))
+        # Only bind session if caller actually presents an owner credential (never trust arbitrary UUIDs)
+        sid = body.session_id if (body.session_id and owner_token) else None
+        env = await orch.handle_chat(
+            message=body.message,
+            scope=ScopeValue(body.scope or "auto"),
+            session_id=sid,
+            owner_token=owner_token if sid else None,
+            is_byok=is_byok,
         )
+    except RagError as exc:
+        _raise_http_for_rag_error(exc)
 
-        answer_text  = rag_result["answer"]
-        scope_result = rag_result["scope"]
-        suggestions  = rag_result.get("suggestions", [])
+    sources = [
+        {
+            "url": c.source_url,
+            "title": c.title,
+            "source_type": c.source_kind.value,
+            "evidence_id": c.evidence_id,
+            "quote": c.quote,
+        }
+        for c in env.citations
+    ]
+    return LegacyChatResponse(
+        message_id=env.turn_id,
+        answer=env.answer,
+        sources=sources,
+        suggestions=env.suggestions,
+        detected_scope=env.scope[0] if env.scope else "uit",
+        status=env.status.value,
+        provider_mode=env.provider.mode,
+    )
 
-        if request.session_id:
-            session_svc.append_turn(
-                session_id=request.session_id,
-                question=safe_msg,
-                answer=answer_text,
-                scope=scope_result
-            )
-
-        app_logger.info(f"Tra loi (scope={scope_result}): {answer_text[:80]}...")
-
-        return ChatResponse(
-            message_id=str(uuid.uuid4()),
-            answer=answer_text,
-            sources=rag_result["sources"],
-            suggestions=suggestions,
-            detected_scope=scope_result
-        )
-
-    except HTTPException as he:
-        app_logger.warning(f"HTTP Error: {he.detail}")
-        raise
-    except RuntimeError as re:
-        app_logger.error(f"Service Error: {re}")
-        raise HTTPException(status_code=503, detail="Dich vu AI tam thoi khong kha dung.")
-    except Exception as e:
-        app_logger.error(f"Internal Error: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="He thong dang ban, vui long thu lai sau.")
-
-
-# ── Endpoint /chat/stream (SSE) ────────────────────────────────────────────────
 
 @router.post("/chat/stream")
-async def chat_stream(request: ChatRequest, http_request: Request):
-    """SSE endpoint phat tung buoc: thinking -> token -> done"""
-    client_ip = getattr(http_request.client, "host", "unknown")
-    if not _check_rate_limit(client_ip):
-        raise HTTPException(
-            status_code=429,
-            detail=f"Ban dang gui qua nhieu yeu cau. Thu lai sau {settings.RATE_LIMIT_WINDOW_SECONDS} giay."
-        )
+async def chat_stream_v1_compat(body: LegacyChatRequest, request: Request):
+    limiter = _get_rate_limiter(request)
+    orch = _get_orchestrator(request)
+    owner_token = extract_owner_token(request)
+    is_byok = bool(request.headers.get("X-API-Key", "").strip())
 
-    is_groq = not settings.LLM_MODEL.startswith("models/")
-    default_key = settings.GROQ_API_KEY if is_groq else settings.GOOGLE_API_KEY
-    api_key = http_request.headers.get("X-API-Key", "").strip() or default_key
-    if not api_key:
-        provider = "Groq" if is_groq else "Google"
-        raise HTTPException(status_code=401, detail=f"Vui long cung cap {provider} API key.")
+    try:
+        limiter.check(getattr(request.client, "host", None))
+        sid = body.session_id if (body.session_id and owner_token) else None
+        if sid:
+            orch.session_store.get_history(sid, owner_token)
+    except RagError as exc:
+        _raise_http_for_rag_error(exc)
 
-    async def event_generator():
-        async with _concurrency_semaphore:
-            try:
-                safe_msg = clean_and_validate_input(request.message)
-
-                # Stage 1: Phan tich
-                yield _sse({"type": "thinking", "stage": "analyzing",
-                            "message": _thinking_message("analyzing", safe_msg)})
-                await asyncio.sleep(0.35)
-
-                # Stage 2: Tim kiem
-                yield _sse({"type": "thinking", "stage": "searching",
-                            "message": _thinking_message("searching", safe_msg)})
-                await asyncio.sleep(0.25)
-
-                # Stage 3: Web search neu realtime
-                if _is_realtime_query(safe_msg):
-                    yield _sse({"type": "thinking", "stage": "web_searching",
-                                "message": _thinking_message("web_searching", safe_msg)})
-                    await asyncio.sleep(0.2)
-
-                # Lich su session
-                history = None
-                if request.session_id:
-                    raw = session_svc.get_history(request.session_id)
-                    if raw:
-                        history = raw
-
-                # Chay RAG pipeline trong thread
-                loop = asyncio.get_event_loop()
-                rag_result = await loop.run_in_executor(
-                    None,
-                    lambda: generate_answer(
-                        query=safe_msg,
-                        current_scope=request.scope,
-                        is_first_message=request.is_first_message,
-                        conversation_history=history,
-                        api_key=api_key,
-                    )
-                )
-
-                answer_text  = rag_result["answer"]
-                scope_result = rag_result["scope"]
-                suggestions  = rag_result.get("suggestions", [])
-
-                # Stage 4: Da tim thay
-                yield _sse({"type": "thinking", "stage": "found",
-                            "message": _thinking_message("found", safe_msg)})
-                await asyncio.sleep(0.18)
-
-                # Stage 5: Dang soan
-                yield _sse({"type": "thinking", "stage": "generating",
-                            "message": _thinking_message("generating", safe_msg)})
-                await asyncio.sleep(0.28)
-
-                # Stream tung cum ky tu (4 chars / 12ms ≈ 333 chars/s)
-                chunk_size = 4
-                for i in range(0, len(answer_text), chunk_size):
-                    yield _sse({"type": "token", "text": answer_text[i:i + chunk_size]})
-                    await asyncio.sleep(0.012)
-
-                # Luu session
-                if request.session_id:
-                    session_svc.append_turn(
-                        session_id=request.session_id,
-                        question=safe_msg,
-                        answer=answer_text,
-                        scope=scope_result
-                    )
-
-                message_id = str(uuid.uuid4())
-                app_logger.info(f"[stream] Done scope={scope_result} len={len(answer_text)}")
-                yield _sse({
-                    "type": "done",
-                    "message_id": message_id,
-                    "sources": rag_result["sources"],
-                    "suggestions": suggestions,
-                    "detected_scope": scope_result,
-                })
-
-            except Exception as e:
-                app_logger.error(f"[stream] Loi: {e}", exc_info=True)
-                yield _sse({"type": "error", "message": "He thong gap su co, vui long thu lai."})
+    async def gen():
+        async for ev_type, payload in orch.stream_chat(
+            message=body.message,
+            scope=ScopeValue(body.scope or "auto"),
+            session_id=sid,
+            owner_token=owner_token if sid else None,
+            is_byok=is_byok,
+            is_disconnected=request.is_disconnected,
+        ):
+            if ev_type == "stage":
+                yield f"data: {json.dumps({'type': 'stage', 'stage': payload.get('stage'), 'status': payload.get('status')}, ensure_ascii=False)}\n\n"
+            elif ev_type == "unit":
+                yield f"data: {json.dumps({'type': 'unit', 'unit_id': payload.get('unit_id'), 'text': payload.get('text'), 'citation_ids': payload.get('citation_ids', [])}, ensure_ascii=False)}\n\n"
+            elif ev_type == "done":
+                resp = payload["response"]
+                yield f"data: {json.dumps({'type': 'done', 'message_id': resp['turn_id'], 'answer': resp['answer'], 'status': resp['status'], 'citations': resp['citations'], 'suggestions': resp['suggestions'], 'detected_scope': (resp['scope'][0] if resp['scope'] else 'uit'), 'provider': resp['provider']}, ensure_ascii=False)}\n\n"
+                return
+            elif ev_type in {"error", "cancelled"}:
+                yield f"data: {json.dumps({'type': ev_type, 'message': payload.get('message', 'Error')}, ensure_ascii=False)}\n\n"
+                return
 
     return StreamingResponse(
-        event_generator(),
+        gen(),
         media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "X-Accel-Buffering": "no",
-            "Connection": "keep-alive",
-        },
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"},
     )

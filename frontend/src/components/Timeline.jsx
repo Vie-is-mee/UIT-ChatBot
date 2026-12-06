@@ -1,5 +1,5 @@
-import React, { useContext, useState } from 'react';
-import { ChatModeContext } from '../context/ChatModeContext';
+import { useContext, useState } from 'react';
+import { ChatModeContext } from '../context/chatModeCtx';
 
 export default function Timeline({ pal, brand, timeline }) {
   const { mode, focusYear, setFocusYear, askQuery, isLoading } = useContext(ChatModeContext);

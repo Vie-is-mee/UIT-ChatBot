@@ -1,0 +1,23 @@
+[project]
+name = "uit-rag"
+version = "2.0.0"
+description = "UIT-RAG: Vietnamese Evidence-Grounded RAG & Retrieval Lab"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+minversion = "7.0"
+addopts = "-ra --strict-markers"
+testpaths = ["backend/tests", "benchmarks/tests"]
+pythonpath = [".", "backend"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "baseline_legacy: characterizes known defects in baseline commit 9e6108ff",
+    "security: security and isolation regression suite",
+    "slow: slower local benchmark tests",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+extend-exclude = ["backend/data", "frontend/node_modules", "runs"]

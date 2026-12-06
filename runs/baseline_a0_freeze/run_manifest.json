@@ -1,0 +1,84 @@
+{
+  "a0_blocker_reason": "GOOGLE_API_KEY and GROQ_API_KEY are unset; faiss-cpu and google-genai are not installed; policy forbids unapproved network/paid calls. Legacy IxF2 binary vectors statically verified (dim=3072, unit-norm L2^2 in [0.1234, 0.9127] vs SIMILARITY_THRESHOLD=80.0).",
+  "a0_execution_status": "BLOCKED_NO_API_KEY",
+  "artifact_sha256": {
+    "backend/app/api/chat.py": "aa9ee310e7e4e1d803d93cba80991d88dcde3a580b4f7c9566bad00fe5d3a192",
+    "backend/app/api/feedback.py": "89b38517ef6fd5159035b2415ff6fe294564a93576d7514d606204c7d8110119",
+    "backend/app/api/session.py": "aa163b536fbebfa9e2c2ecb83cf9ca21bb884ff2e83cab8392e24cd1b1be9a57",
+    "backend/app/config.py": "be518788dede3389d6dea20da571935712f0e466de5b949d203275d812b3b091",
+    "backend/app/main.py": "f33ef2b584b1f6fe2d593be3a00ace8068297dbf733e270b288d87ef6429d21e",
+    "backend/app/services/cache.py": "31b7041ba5757aeef3819bb91c5554fa8e88c017fc908124c667f2b5774ad41f",
+    "backend/app/services/embedding.py": "54dd2816854f21ee7245464e564f9ae5dba96ed17806ae417f4a538322e9b34f",
+    "backend/app/services/llm.py": "5bd79845610163ace1ef4fb49489a139af6a312e6cb748fd1846fe0f6ac8cd37",
+    "backend/app/services/rag.py": "e61eb278b294c17318394cc60ceb072c2b42c87771f72adae91bdf284bf15714",
+    "backend/app/services/retrieval.py": "3b19f85c020fc8409d2644dc4021c6bd7dd9e04bdfa5fdc6227e5f4bdd08b217",
+    "backend/app/services/session.py": "1aa26d66729d8cace470f7c896684c57aa9b445b0b313bafa708e56f83131ff7",
+    "backend/app/services/web_search.py": "c54282904c7dff6c30f1a408bd845c766a59d5fa616201572e05f34548e54e0a",
+    "backend/app/utils/logger.py": "70bcf36fbed8a341ac07a3e2828445cae2c7c13d58f3b5e6503a7c1c38f80b08",
+    "backend/app/utils/sanitize.py": "c8ab0b7f47c0b3e84831210ed55137f3a57e203132fd010e688dd21ac4d49ae0",
+    "backend/data/processed/cnpm/chunks.json": "7f31468d85467c2cd106fd8b9f4eed3dd632f3ec70358d94a0fe17907118269f",
+    "backend/data/processed/uit/chunks.json": "f6c1ab9a24d9bc3ce864a55b42035154e961c0dd9fac831b3577ec21843101c1",
+    "backend/data/raw/cnpm/data_cnpm.json": "7f31468d85467c2cd106fd8b9f4eed3dd632f3ec70358d94a0fe17907118269f",
+    "backend/data/raw/uit/data_uit.json": "f6c1ab9a24d9bc3ce864a55b42035154e961c0dd9fac831b3577ec21843101c1",
+    "backend/data/vector_db/cnpm_index/index.faiss": "f7bd3223ea9bb3ba0b790d038e627beca95e9be44a4315e7cb2a81d7f70dbe90",
+    "backend/data/vector_db/uit_index/index.faiss": "0fa2d2b5633a9e5e495e7019bf4bbda1ecb3b788c4372267210375abe7044726",
+    "backend/requirements.txt": "b10f5a909f03309892cc6a9025b2d748be2d17d0a25d394d7842daaf143027d7",
+    "backend/scripts/init_data.py": "3f2dc69665e69ab8eb24de44af15bb20c9febc031f30dc146559db38a30fcf3b",
+    "frontend/package.json": "d9c2584c96c06724172e7e910116ded0509e8321988ffc855664bf0144606535",
+    "frontend/src/api.js": "460d0bb6d136671e63192669c52f41ad067d0d93a32c00e557633e1151a63083",
+    "frontend/src/components/ChatBox.jsx": "557c28a4a45069fd19ace3f23f95a313f615aaf5425e6332b240b29c45a01eae",
+    "frontend/src/components/Message.jsx": "eae57aa888daaf2b6f31378e6382c7f500c016f4a3218c737072d0d623445832",
+    "frontend/src/context/ChatModeContext.jsx": "420a8839a2de1ff0a3e7f3d81181f64571e076b11e4938ad3b2e1534bacbeb81"
+  },
+  "baseline_commit": "9e6108ff231c8d46ef6e64a8e49a27078d5e03dd",
+  "baseline_tree": "a1879304206ece73b528dec3db18962e91a7de34",
+  "branch": "research/uit-rag-v2",
+  "corpus_audit_summary": {
+    "legacy_faiss_cnpm": {
+      "dim": 3072,
+      "finite": true,
+      "fourcc": "IxF2",
+      "ntotal": 84,
+      "unit_norm": true
+    },
+    "legacy_faiss_uit": {
+      "dim": 3072,
+      "finite": true,
+      "fourcc": "IxF2",
+      "ntotal": 190,
+      "unit_norm": true
+    },
+    "missing_url_rows": 36,
+    "non_official_community_rows": 2,
+    "non_official_google_docs_rows": 54,
+    "official_uit_vnuhcm_host_rows": 182,
+    "raw_cnpm_rows": 84,
+    "raw_uit_rows": 190,
+    "total_rows": 274,
+    "tracked_feedback_files_quarantined": {
+      "backend/data/feedback/dislikes.json": {
+        "content_read": false,
+        "owner_remediation_required": true,
+        "record_count": 4
+      },
+      "backend/data/feedback/likes.json": {
+        "content_read": false,
+        "owner_remediation_required": true,
+        "record_count": 7
+      }
+    }
+  },
+  "created_at_utc": "2026-12-05T14:17:36.496105+00:00",
+  "environment": {
+    "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz (4C/8T)",
+    "gpu": null,
+    "network_mode": "OFF",
+    "node": "22.20.0",
+    "npm": "10.9.3",
+    "os": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.8",
+    "ram_bytes": 8241061888
+  },
+  "run_id": "baseline_a0_freeze",
+  "schema_version": "1.0"
+}
