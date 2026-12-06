@@ -29,6 +29,10 @@ _PRIVATE_RECORD_PATTERNS = (
         re.IGNORECASE,
     ),
     re.compile(
+        r"\b(?:điểm trung bình|diem trung binh|gpa|bảng điểm|bang diem|điểm thi|diem thi|điểm rèn luyện|diem ren luyen)\b[^?.!]{0,60}\b(?:của em|cua em|của tôi|cua toi|của mình|cua minh)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
         r"\b(?:mật khẩu|mat khau|password)\s*(?:wifi|wi-fi|mạng|mang|tài khoản|tai khoan|portal|moodle)\b",
         re.IGNORECASE,
     ),

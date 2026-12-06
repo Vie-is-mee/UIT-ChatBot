@@ -8,6 +8,8 @@ import {
 
 const ROUTE_REASON_LABELS = {
   fast_high_conf_factoid: 'High-confidence factoid -> Fast Core',
+  fast_live_web_fresh: 'Fresh official UIT web notice -> Fast Core',
+  fast_single_doc_no_ce: 'Single-doc crisp retrieval -> Fast Core',
   primary_temporal_or_cohort: 'Temporal / cohort sensitive -> Primary 550B',
   primary_multi_turn_history: 'Multi-turn history -> Primary 550B',
   primary_uncertain_ce_logit: 'Uncertain rerank score -> Primary 550B',
@@ -85,6 +87,15 @@ export default function PipelineTracePanel({ provider, telemetry, claims, cacheS
             background: `${verColor}16`, border: `1px solid ${verColor}45`, color: pal.ink,
           }}>
             {verLabel}
+          </span>
+        )}
+
+        {telemetry?.web_search_used && (
+          <span style={{
+            fontSize: 10, padding: '2px 7px', borderRadius: 99,
+            background: '#06b6d420', border: '1px solid #06b6d460', color: pal.ink,
+          }}>
+            Live UIT Web ({telemetry.web_hits || 1})
           </span>
         )}
 

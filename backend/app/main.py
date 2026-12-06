@@ -112,8 +112,31 @@ def create_app(
 
         shared_http = None
         fast_reranker = None
+        web_searcher = None
+        web_fetcher = None
         orch_kwargs = {}
         eff_provider = provider
+        if settings.WEB_SEARCH_ENABLED:
+            from app.ingestion.safe_fetch import AsyncSafeHttpFetcher
+            from app.rag.web_search import LiveUitWebSearcher
+
+            web_fetcher = AsyncSafeHttpFetcher(
+                enabled=True,
+                max_redirects=settings.WEB_SEARCH_MAX_REDIRECTS,
+                max_bytes=settings.WEB_SEARCH_MAX_BYTES,
+                per_hop_timeout=min(3.0, max(1.0, float(settings.WEB_SEARCH_TOTAL_BUDGET_SECONDS))),
+            )
+            web_searcher = LiveUitWebSearcher(
+                fetcher=web_fetcher,
+                enabled=True,
+                hub_soft_ttl_seconds=float(settings.WEB_SEARCH_HUB_TTL_SECONDS),
+                hub_hard_ttl_seconds=float(settings.WEB_SEARCH_HUB_SWR_SECONDS),
+                article_ttl_seconds=float(settings.WEB_SEARCH_PAGE_TTL_SECONDS),
+                max_articles_per_query=settings.WEB_SEARCH_MAX_RESULTS,
+                total_budget_seconds=float(settings.WEB_SEARCH_TOTAL_BUDGET_SECONDS),
+                tavily_api_key=settings.TAVILY_API_KEY,
+            )
+            orch_kwargs["web_searcher"] = web_searcher
         if eff_provider is None and settings.RUNTIME_PROFILE == "openrouter_fast" and not settings.OPENROUTER_API_KEY:
             app_logger.warning(
                 "RUNTIME_PROFILE=openrouter_fast requested without OPENROUTER_API_KEY; falling back to extractive_demo."
@@ -166,10 +189,14 @@ def create_app(
                 http_client=shared_http,
             )
             fast_reranker = create_fast_mmarco_reranker(max_candidates=8, max_length=192, batch_size=8, local_files_only=True)
-            orch_kwargs = {
+            orch_kwargs.update({
                 "fast_provider": fast_prov,
                 "reranker": fast_reranker,
-                "router_config": RouterConfig(high_conf_logit=5.5, min_logit_margin=1.0),
+                "router_config": RouterConfig(
+                    high_conf_logit=5.5,
+                    min_logit_margin=1.0,
+                    allow_fast_without_ce_logit=True,
+                ),
                 "diacritic_restorer": GuardedDiacriticRestorer(
                     build_openrouter_diacritic_restore_fn(model_id=core_model_id)
                 ),
@@ -181,7 +208,7 @@ def create_app(
                 "enable_dynamic_pruning": True,
                 "pruning_min_logit": 6.5,
                 "pruning_min_margin": 3.0,
-            }
+            })
 
         orch = RagOrchestrator(
             snapshot=active_snap,
@@ -202,20 +229,38 @@ def create_app(
             max_buckets=settings.RATE_LIMIT_MAX_BUCKETS,
         )
         warmup_task = None
-        if fast_reranker is not None:
+        web_warmup_task = None
+        if fast_reranker is not None or web_searcher is not None:
             import asyncio
 
-            async def _warm_reranker() -> None:
-                try:
-                    await asyncio.to_thread(fast_reranker._ensure_loaded)
-                    app_logger.info("Pre-warmed fast ONNX reranker in background.")
-                except Exception as exc:
-                    app_logger.warning("Background reranker warmup skipped: %s", type(exc).__name__)
+            if fast_reranker is not None:
+                async def _warm_reranker() -> None:
+                    try:
+                        await asyncio.to_thread(fast_reranker._ensure_loaded)
+                        app_logger.info("Pre-warmed fast ONNX reranker in background.")
+                    except Exception as exc:
+                        app_logger.warning("Background reranker warmup skipped: %s", type(exc).__name__)
 
-            warmup_task = asyncio.create_task(_warm_reranker())
+                warmup_task = asyncio.create_task(_warm_reranker())
+
+            if web_searcher is not None:
+                async def _warm_web_hubs() -> None:
+                    try:
+                        cnt = await web_searcher.warm_hubs()
+                        app_logger.info("Pre-warmed %d live official UIT web announcements in background.", cnt)
+                    except Exception as exc:
+                        app_logger.warning("Background UIT web hub warmup skipped: %s", type(exc).__name__)
+
+                web_warmup_task = asyncio.create_task(_warm_web_hubs())
         yield
         if warmup_task is not None and not warmup_task.done():
             warmup_task.cancel()
+        if web_warmup_task is not None and not web_warmup_task.done():
+            web_warmup_task.cancel()
+        if web_searcher is not None:
+            await web_searcher.aclose()
+        if web_fetcher is not None:
+            await web_fetcher.aclose()
         if fast_reranker is not None:
             fast_reranker.close()
         if shared_http is not None:

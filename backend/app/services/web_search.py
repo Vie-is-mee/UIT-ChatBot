@@ -1,4 +1,4 @@
-"""Hardened web_search wrapper (fixes F09: disabled by default, exact host allowlist, zero scraping)."""
+"""Hardened web_search facade (exact HTTPS host allowlist; canonical async engine in app.rag.web_search)."""
 from __future__ import annotations
 
 from typing import List, Tuple
@@ -18,8 +18,7 @@ def _is_trusted_url(url: str) -> bool:
 
 
 def search_uit_web(query: str, scope: str = "uit") -> Tuple[str, List[dict]]:
-    """Live web fallback is strictly OFF by default until verified safe egress connector is configured."""
+    """Legacy synchronous stub kept safe; live SSRF-pinned async search runs via LiveUitWebSearcher."""
     if not settings.WEB_SEARCH_ENABLED:
         return "", []
-    # Even if toggled on without a verified connection-pinned transport, refuse unsafe scraping.
     return "", []

@@ -324,7 +324,16 @@ class Candidate(StrictModel):
     retriever: str
     rank: int = Field(ge=1)
     raw_score: float
-    score_type: Literal["bm25", "tfidf_cosine", "l2_squared", "cosine", "rrf", "cross_logit"]
+    score_type: Literal[
+        "bm25",
+        "tfidf_cosine",
+        "l2_squared",
+        "cosine",
+        "rrf",
+        "cross_logit",
+        "web_relevance",
+        "web_digest",
+    ]
     provenance: Dict[str, Any] = Field(default_factory=dict)
 
     @field_validator("raw_score")
@@ -384,6 +393,9 @@ class PipelineTelemetry(StrictModel):
     packed_evidence_count: int = Field(default=0, ge=0)
     self_repair_applied: bool = False
     nli_escalated: bool = False
+    web_search_used: bool = False
+    web_search_reason: str = ""
+    web_hits: int = Field(default=0, ge=0)
     stage_timings_ms: Dict[str, float] = Field(default_factory=dict)
     ttft_ms: Optional[float] = None
 

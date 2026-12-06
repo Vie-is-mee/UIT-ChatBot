@@ -22,10 +22,12 @@ from app.core.contracts import (
     SemanticStatus,
     normalize_nfc,
 )
+from app.ingestion.safe_fetch import DEFAULT_ALLOWED_HOSTS, normalize_and_validate_url
 from app.rag.providers.base import AnswerDraft, DraftUnit
 from app.rag.retrievers.tokenizer import extract_exact_codes
 
-_URL_IN_TEXT_RE = re.compile(r"(?:https?|javascript|data|file)://|javascript:", re.IGNORECASE)
+_UNSAFE_SCHEME_RE = re.compile(r"(?:javascript|data|file|vbscript):", re.IGNORECASE)
+_HTTP_URL_RE = re.compile(r"https?://[^\s<>\"'()\[\]{}\\]+", re.IGNORECASE)
 _ISO_DATE_RE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
 _VN_DATE_RE = re.compile(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b")
 _NUM_RE = re.compile(r"\b\d+(?:[.,]\d+)?\b")
@@ -118,7 +120,7 @@ def verify_unit(
         )
 
     # Factual unit checks:
-    if _URL_IN_TEXT_RE.search(text_nfc):
+    if _UNSAFE_SCHEME_RE.search(text_nfc):
         return (
             ClaimUnit(
                 claim_id=unit.unit_id,
@@ -127,7 +129,7 @@ def verify_unit(
                 evidence_ids=[],
                 support_status=ClaimSupportStatus.UNVERIFIED,
                 semantic_status=SemanticStatus.NOT_CHECKED,
-                rejection_reason="model_invented_url_in_claim",
+                rejection_reason="prompt_injection_or_unsafe_scheme_detected",
             ),
             [],
         )
@@ -168,6 +170,58 @@ def verify_unit(
             valid_refs.append(evidence_by_id[eid])
 
     combined_quotes = "\n".join(normalize_nfc(ev.quote) for ev in valid_refs)
+
+    # 1.5 Verify any http(s) URL in factual text is BOTH a strict HTTPS official *.uit.edu.vn host
+    # (no userinfo, port 443, IDNA-parsed) AND grounded verbatim in the cited evidence quote/source_url.
+    found_urls = _HTTP_URL_RE.findall(text_nfc)
+    if found_urls:
+        from urllib.parse import urlparse
+
+        quotes_lower = combined_quotes.lower()
+        source_urls_lower = {(ev.source_url or "").strip().rstrip("/").lower() for ev in valid_refs if ev.source_url}
+        for raw_u in found_urls:
+            cand_u = raw_u.rstrip(".,;:!?'\"])}>…")
+            parsed_u = urlparse(cand_u)
+            host_raw = (parsed_u.hostname or "").strip(".")
+            try:
+                host_ascii = host_raw.encode("idna").decode("ascii").lower() if host_raw else ""
+            except UnicodeError:
+                host_ascii = ""
+            is_official_uit_https = (
+                parsed_u.scheme.lower() == "https"
+                and parsed_u.username is None
+                and parsed_u.password is None
+                and parsed_u.port in (None, 443)
+                and (host_ascii == "uit.edu.vn" or host_ascii.endswith(".uit.edu.vn"))
+            )
+            if not is_official_uit_https:
+                return (
+                    ClaimUnit(
+                        claim_id=unit.unit_id,
+                        kind="fact",
+                        text=text_nfc,
+                        evidence_ids=[],
+                        support_status=ClaimSupportStatus.UNVERIFIED,
+                        semantic_status=SemanticStatus.NOT_CHECKED,
+                        rejection_reason="model_invented_url_in_claim",
+                    ),
+                    [],
+                )
+            norm_u = cand_u.rstrip("/").lower()
+            no_scheme = norm_u.split("://", 1)[1] if "://" in norm_u else norm_u
+            if norm_u not in quotes_lower and no_scheme not in quotes_lower and norm_u not in source_urls_lower:
+                return (
+                    ClaimUnit(
+                        claim_id=unit.unit_id,
+                        kind="fact",
+                        text=text_nfc,
+                        evidence_ids=[],
+                        support_status=ClaimSupportStatus.UNVERIFIED,
+                        semantic_status=SemanticStatus.NOT_CHECKED,
+                        rejection_reason="model_invented_url_in_claim",
+                    ),
+                    [],
+                )
 
     # 2. If quote_spans supplied, every span MUST be a verbatim NFC substring (whitespace/case normalized)
     combined_norm = re.sub(r"\s+", " ", combined_quotes).lower()

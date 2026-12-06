@@ -81,12 +81,16 @@ class Settings(BaseSettings):
     FRONTEND_URL: str = "http://localhost:5173"
     CORS_ALLOWED_ORIGINS: str = ""
 
-    # ── Web RAG (strictly OFF by default until egress gate verified) ──────────
+    # ── Web RAG (strictly OFF by default in CI/offline; SSRF-pinned async live search when enabled) ──
     WEB_SEARCH_ENABLED: bool = False
     WEB_SEARCH_TIMEOUT: int = 8
     WEB_SEARCH_MAX_RESULTS: int = 2
-    WEB_SEARCH_MAX_BYTES: int = 2 * 1024 * 1024
+    WEB_SEARCH_MAX_BYTES: int = 1 * 1024 * 1024
     WEB_SEARCH_MAX_REDIRECTS: int = 3
+    WEB_SEARCH_HUB_TTL_SECONDS: int = 300
+    WEB_SEARCH_HUB_SWR_SECONDS: int = 1800
+    WEB_SEARCH_PAGE_TTL_SECONDS: int = 600
+    WEB_SEARCH_TOTAL_BUDGET_SECONDS: float = 3.5
     TAVILY_API_KEY: str = ""
 
     # ── Data paths ────────────────────────────────────────────────────────────

@@ -7,6 +7,7 @@ import Message from './Message';
 
 const STAGE_LABELS = {
   planning: 'Phân tích câu hỏi, phạm vi & hiệu lực thời gian...',
+  web_searching: 'Tra cứu thông báo mới trên cổng chính thức UIT (*.uit.edu.vn)...',
   retrieving: 'Truy xuất Hybrid (BM25 + TF-IDF + E5) & Rerank mMiniLMv2...',
   generating: 'Tổng hợp nhận định có trích dẫn [E01..En]...',
   verifying: 'Kiểm chứng cấu trúc span / mã / ngày / số liệu...',

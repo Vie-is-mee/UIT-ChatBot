@@ -71,6 +71,7 @@ def select_generation_tier(
     top_rerank_logit: Optional[float] = None,
     second_rerank_logit: Optional[float] = None,
     still_unaccented: bool = False,
+    live_web_grounded: bool = False,
     config: Optional[RouterConfig] = None,
 ) -> RouteDecision:
     """Decide deterministically whether a request can use Fast Core or requires Primary Core.
@@ -93,6 +94,16 @@ def select_generation_tier(
 
     if still_unaccented:
         return RouteDecision("primary", "primary_unrestored_unaccented", top_rerank_logit, margin, distinct_docs)
+
+    if (
+        live_web_grounded
+        and freshness_state not in {FreshnessState.CONFLICT, FreshnessState.STALE}
+        and plan.requested_cohort is None
+        and plan.intent not in {QueryIntent.COMPARISON, QueryIntent.PROCEDURAL, QueryIntent.STORY}
+    ):
+        ev_chars = sum(len(ev.quote) for ev in evidence)
+        if ev_chars <= cfg.max_fast_evidence_chars:
+            return RouteDecision("fast", "fast_live_web_fresh", top_rerank_logit, margin, distinct_docs)
 
     if plan.intent in {QueryIntent.COMPARISON, QueryIntent.LIST, QueryIntent.PROCEDURAL, QueryIntent.STORY}:
         return RouteDecision(
