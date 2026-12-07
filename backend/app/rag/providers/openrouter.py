@@ -53,8 +53,11 @@ _GROUNDED_SYSTEM_PROMPT = (
     "BẮT BUỘC trả về status = \"insufficient_evidence\" với units = [{\"kind\":\"limitation\",\"text\":\"Tài liệu hiện có không chứa thông tin cụ thể để trả lời câu hỏi này.\",\"evidence_ids\":[],\"quote_spans\":[]}].\n"
     "4. Nếu câu hỏi phụ thuộc trực tiếp vào khóa học hoặc học kỳ cá nhân của người hỏi mà chưa nêu rõ khóa/học kỳ (ví dụ 'của em học kỳ này', 'khóa của em'), "
     "trả về status = \"needs_clarification\" với units = [{\"kind\":\"clarification\",\"text\":\"Câu hỏi phụ thuộc vào khóa học/học kỳ cụ thể, bạn vui lòng cho biết rõ khóa hoặc năm học để tra cứu chính xác.\",\"evidence_ids\":[],\"quote_spans\":[]}].\n"
-    "5. Khi trả lời (status = \"answered\"), CHỈ trả về đúng 1 JSON object hợp lệ (không thêm chữ giải thích ngoài JSON):\n"
-    "{\"status\":\"answered\",\"units\":[{\"kind\":\"fact\",\"text\":\"Nhận định ngắn gọn, chính xác bằng tiếng Việt, giữ nguyên mã/số/ngày từ bằng chứng.\",\"evidence_ids\":[\"E01\"],\"quote_spans\":[\"đoạn trích NGUYÊN VĂN copy chính xác từ [E01]\"]}],\"suggestions\":[]}\n"
+    "5. Trước khi trả lời, xác định chính xác ĐỐI TƯỢNG mà câu hỏi hỏi (ví dụ: một yêu cầu, một con số, một quy định, một danh sách). "
+    "CHỈ dùng bằng chứng nói về ĐÚNG đối tượng đó; bằng chứng chỉ trùng từ khóa nhưng nói về đối tượng khác phải bỏ qua. "
+    "Nếu không còn bằng chứng nào nói đúng đối tượng được hỏi, áp dụng quy tắc 3.\n"
+    "6. Khi trả lời (status = \"answered\"), CHỈ trả về đúng 1 JSON object hợp lệ (không thêm chữ giải thích ngoài JSON):\n"
+    "{\"focus\":\"diễn đạt lại ngắn gọn đối tượng câu hỏi hỏi (dùng từ đồng nghĩa nếu bằng chứng gọi khác, ví dụ học phí ~ mức thu)\",\"status\":\"answered\",\"units\":[{\"kind\":\"fact\",\"text\":\"Nhận định ngắn gọn, chính xác bằng tiếng Việt, giữ nguyên mã/số/ngày từ bằng chứng.\",\"evidence_ids\":[\"E01\"],\"quote_spans\":[\"đoạn trích NGUYÊN VĂN copy chính xác từ [E01]\"]}],\"suggestions\":[]}\n"
     "Lưu ý cực quan trọng: mỗi unit có kind=\"fact\" PHẢI có evidence_ids hợp lệ và quote_spans là chuỗi con NGUYÊN VĂN có thật trong bằng chứng tương ứng; "
     "nếu câu hỏi cần tổng hợp nhiều bằng chứng (ví dụ 2 học kỳ, 2 năm, hoặc 2 đơn vị), hãy tách thành nhiều fact unit tương ứng với từng [E01], [E02]..."
 )
@@ -208,6 +211,8 @@ class OpenRouterProvider:
         max_tokens: int = 1400,
         max_retries: int = 2,
         timeout_seconds: float = 35.0,
+        first_token_timeout_seconds: Optional[float] = None,
+        retry_on_timeout: bool = True,
         http_client: Optional[httpx.AsyncClient] = None,
     ) -> None:
         req_free = settings.OPENROUTER_REQUIRE_FREE_ONLY if require_free_only is None else bool(require_free_only)
@@ -224,6 +229,12 @@ class OpenRouterProvider:
         self.max_tokens = int(max_tokens)
         self.max_retries = max(0, int(max_retries))
         self.timeout_seconds = float(timeout_seconds)
+        # Watchdog: an attempt that produces no token within this window is abandoned, so a stalled
+        # free-tier upstream cannot hold the whole request budget (keep-alive comments do not count).
+        self.first_token_timeout_seconds = (
+            float(first_token_timeout_seconds) if first_token_timeout_seconds is not None else None
+        )
+        self.retry_on_timeout = bool(retry_on_timeout)
         self._external_client: Optional[httpx.AsyncClient] = http_client
         self._owned_client: Optional[httpx.AsyncClient] = None
         self.last_telemetry: Optional[StreamingTelemetry] = None
@@ -302,6 +313,13 @@ class OpenRouterProvider:
             req_timeout = self.timeout_seconds
             if budget is not None:
                 req_timeout = min(req_timeout, max(1.0, budget.remaining_seconds()))
+            # httpx timeouts apply per network operation; enforce a wall-clock cap for the whole attempt.
+            attempt_deadline = t0 + req_timeout
+            first_token_deadline = (
+                min(attempt_deadline, t0 + self.first_token_timeout_seconds)
+                if self.first_token_timeout_seconds is not None
+                else attempt_deadline
+            )
 
             try:
                 client = self._get_http_client()
@@ -310,7 +328,12 @@ class OpenRouterProvider:
                     url,
                     headers=self._headers(),
                     json=payload,
-                    timeout=httpx.Timeout(req_timeout),
+                    # Per-operation read cap also bounds the wait for response headers.
+                    timeout=httpx.Timeout(
+                        req_timeout,
+                        connect=min(req_timeout, 8.0),
+                        read=max(1.0, first_token_deadline - time.perf_counter()),
+                    ),
                 ) as resp:
                     tel.status_code = resp.status_code
                     if resp.status_code in {429, 502, 503, 504}:
@@ -326,7 +349,22 @@ class OpenRouterProvider:
                             f"OpenRouter HTTP {resp.status_code}: {redact_text(raw_err)[:180]}"
                         )
 
-                    async for line in resp.aiter_lines():
+                    line_iter = resp.aiter_lines().__aiter__()
+                    while True:
+                        got_token = tel.ttft_ms is not None or tel.reasoning_chars > 0
+                        wait_s = (attempt_deadline if got_token else first_token_deadline) - time.perf_counter()
+                        if wait_s <= 0:
+                            raise httpx.ReadTimeout(
+                                "attempt_timeout" if got_token else "first_token_timeout"
+                            )
+                        try:
+                            line = await asyncio.wait_for(line_iter.__anext__(), timeout=wait_s)
+                        except StopAsyncIteration:
+                            break
+                        except asyncio.TimeoutError as exc:
+                            raise httpx.ReadTimeout(
+                                "attempt_timeout" if got_token else "first_token_timeout"
+                            ) from exc
                         if budget is not None:
                             budget.check_active()
                         if not line or not line.startswith("data:"):
@@ -359,8 +397,8 @@ class OpenRouterProvider:
             except (BudgetExceededError, asyncio.CancelledError):
                 raise
             except httpx.TimeoutException as exc:
-                last_err = f"timeout:{type(exc).__name__}"
-                if attempt < self.max_retries:
+                last_err = f"timeout:{type(exc).__name__}:{str(exc)[:40]}"
+                if self.retry_on_timeout and attempt < self.max_retries:
                     await asyncio.sleep(0.8)
                     continue
                 raise ProviderUnavailableError(last_err) from exc

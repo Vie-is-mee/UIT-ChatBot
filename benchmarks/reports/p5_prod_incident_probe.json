@@ -1,0 +1,565 @@
+{
+ "date": "2026-12-07",
+ "corpus_version": "sha256:bb9664e83abff86a93969e80",
+ "note": "Same 20 questions (12 old UI suggestion chips + 8 student questions). Before = deployed v2.0.0 on Render; after = v2.1.0 run locally with the openrouter_fast profile during the same Primary (550B) outage.",
+ "before": {
+  "summary": {
+   "responded": 1,
+   "answered_with_citations": 1,
+   "median_s": 45.5,
+   "n": 20
+  },
+  "rows": [
+   {
+    "scope": "uit",
+    "q": "Hãy kể cho tôi câu chuyện về ngày Trường được thành lập.",
+    "http": 504,
+    "status": 504,
+    "answer": "{'schema_version': '2.0', 'error_code': 'deadline_exceeded', 'message': 'Request deadline exceeded.', 'retryable': True}",
+    "cites": [],
+    "provider": null,
+    "warnings": null,
+    "secs": 45.5
+   },
+   {
+    "scope": "uit",
+    "q": "Những cột mốc nào đã làm nên 20 năm của Trường?",
+    "http": 504,
+    "status": 504,
+    "answer": "{'schema_version': '2.0', 'error_code': 'deadline_exceeded', 'message': 'Request deadline exceeded.', 'retryable': True}",
+    "cites": [],
+    "provider": null,
+    "warnings": null,
+    "secs": 45.4
+   },
+   {
+    "scope": "uit",
+    "q": "Trường có những ngành học và phòng thí nghiệm nào nổi bật?",
+    "http": 504,
+    "status": 504,
+    "answer": "{'schema_version': '2.0', 'error_code': 'deadline_exceeded', 'message': 'Request deadline exceeded.', 'retryable': True}",
+    "cites": [],
+    "provider": null,
+    "warnings": null,
+    "secs": 45.8
+   },
+   {
+    "scope": "uit",
+    "q": "Hãy kể về một cựu sinh viên truyền cảm hứng của Trường.",
+    "http": 504,
+    "status": 504,
+    "answer": "{'schema_version': '2.0', 'error_code': 'deadline_exceeded', 'message': 'Request deadline exceeded.', 'retryable': True}",
+    "cites": [],
+    "provider": null,
+    "warnings": null,
+    "secs": 45.4
+   },
+   {
+    "scope": "uit",
+    "q": "Một ngày trong đời một sinh viên năm nhất ở đây sẽ ra sao?",
+    "http": 504,
+    "status": 504,
+    "answer": "{'schema_version': '2.0', 'error_code': 'deadline_exceeded', 'message': 'Request deadline exceeded.', 'retryable': True}",
+    "cites": [],
+    "provider": null,
+    "warnings": null,
+    "secs": 45.3
+   },
+   {
+    "scope": "uit",
+    "q": "Trường hình dung 10 năm tiếp theo sẽ như thế nào?",
+    "http": 504,
+    "status": 504,
+    "answer": "{'schema_version': '2.0', 'error_code': 'deadline_exceeded', 'message': 'Request deadline exceeded.', 'retryable': True}",
+    "cites": [],
+    "provider": null,
+    "warnings": null,
+    "secs": 45.4
+   },
+   {
+    "scope": "cnpm",
+    "q": "Hãy kể cho tôi nghe Khoa Công nghệ Phần mềm đã ra đời như thế nào.",
+    "http": 504,
+    "status": 504,
+    "answer": "{'schema_version': '2.0', 'error_code': 'deadline_exceeded', 'message': 'Request deadline exceeded.', 'retryable': True}",
+    "cites": [],
+    "provider": null,
+    "warnings": null,
+    "secs": 45.4
+   },
+   {
+    "scope": "cnpm",
+    "q": "Sinh viên Khoa Công nghệ Phần mềm sẽ học những gì?",
+    "http": 504,
+    "status": 504,
+    "answer": "{'schema_version': '2.0', 'error_code': 'deadline_exceeded', 'message': 'Request deadline exceeded.', 'retryable': True}",
+    "cites": [],
+    "provider": null,
+    "warnings": null,
+    "secs": 45.5
+   },
+   {
+    "scope": "cnpm",
+    "q": "Đồ án tốt nghiệp Capstone của Khoa hoạt động ra sao?",
+    "http": 504,
+    "status": 504,
+    "answer": "{'schema_version': '2.0', 'error_code': 'deadline_exceeded', 'message': 'Request deadline exceeded.', 'retryable': True}",
+    "cites": [],
+    "provider": null,
+    "warnings": null,
+    "secs": 45.6
+   },
+   {
+    "scope": "cnpm",
+    "q": "Hãy kể về một cựu sinh viên kỹ sư phần mềm đáng nhớ.",
+    "http": 504,
+    "status": 504,
+    "answer": "{'schema_version': '2.0', 'error_code': 'deadline_exceeded', 'message': 'Request deadline exceeded.', 'retryable': True}",
+    "cites": [],
+    "provider": null,
+    "warnings": null,
+    "secs": 45.5
+   },
+   {
+    "scope": "cnpm",
+    "q": "Khoa hợp tác với những doanh nghiệp nào?",
+    "http": 504,
+    "status": 504,
+    "answer": "{'schema_version': '2.0', 'error_code': 'deadline_exceeded', 'message': 'Request deadline exceeded.', 'retryable': True}",
+    "cites": [],
+    "provider": null,
+    "warnings": null,
+    "secs": 45.5
+   },
+   {
+    "scope": "cnpm",
+    "q": "Trong kỷ nguyên AI, kỹ sư phần mềm của Khoa sẽ thay đổi ra sao?",
+    "http": 504,
+    "status": 504,
+    "answer": "{'schema_version': '2.0', 'error_code': 'deadline_exceeded', 'message': 'Request deadline exceeded.', 'retryable': True}",
+    "cites": [],
+    "provider": null,
+    "warnings": null,
+    "secs": 45.5
+   },
+   {
+    "scope": "auto",
+    "q": "Điều kiện tốt nghiệp đại học tại UIT là gì?",
+    "http": 504,
+    "status": 504,
+    "answer": "{'schema_version': '2.0', 'error_code': 'deadline_exceeded', 'message': 'Request deadline exceeded.', 'retryable': True}",
+    "cites": [],
+    "provider": null,
+    "warnings": null,
+    "secs": 45.4
+   },
+   {
+    "scope": "auto",
+    "q": "UIT được thành lập năm nào và có những khoa nào?",
+    "http": 504,
+    "status": 504,
+    "answer": "{'schema_version': '2.0', 'error_code': 'deadline_exceeded', 'message': 'Request deadline exceeded.', 'retryable': True}",
+    "cites": [],
+    "provider": null,
+    "warnings": null,
+    "secs": 45.4
+   },
+   {
+    "scope": "auto",
+    "q": "Chuẩn đầu ra tiếng Anh của UIT là gì?",
+    "http": 504,
+    "status": 504,
+    "answer": "{'schema_version': '2.0', 'error_code': 'deadline_exceeded', 'message': 'Request deadline exceeded.', 'retryable': True}",
+    "cites": [],
+    "provider": null,
+    "warnings": null,
+    "secs": 45.5
+   },
+   {
+    "scope": "auto",
+    "q": "Học phí UIT năm 2025 là bao nhiêu?",
+    "http": 504,
+    "status": 504,
+    "answer": "{'schema_version': '2.0', 'error_code': 'deadline_exceeded', 'message': 'Request deadline exceeded.', 'retryable': True}",
+    "cites": [],
+    "provider": null,
+    "warnings": null,
+    "secs": 45.5
+   },
+   {
+    "scope": "auto",
+    "q": "Điểm chuẩn ngành Khoa học máy tính UIT 2025?",
+    "http": 200,
+    "status": "answered",
+    "answer": "Điểm chuẩn ngành Khoa học máy tính UIT năm 2025 theo phương thức xét kết quả thi tốt nghiệp THPT là 27,2 điểm. [E05]",
+    "cites": [
+     "https://tuyensinh.uit.edu.vn/2025-thong-bao-diem-trung-tuyen-phuong-thuc-xet-ket-qua-thi-tot-nghiep-thpt-nam-2025"
+    ],
+    "provider": {
+     "mode": "cloud_llm",
+     "provider_id": "openrouter_free",
+     "model": "nvidia/nemotron-3.5-super-vl:free",
+     "stream_mode": "buffered_verified",
+     "fixture_only": false,
+     "degraded": false,
+     "input_tokens": null,
+     "output_tokens": null
+    },
+    "warnings": [
+     "evidence_truncated:web-2de62ab6eb9f-c0",
+     "evidence_truncated:web-94ae5af5882f-c1"
+    ],
+    "secs": 9.0
+   },
+   {
+    "scope": "auto",
+    "q": "Sinh viên bị cảnh báo học vụ khi nào?",
+    "http": 504,
+    "status": 504,
+    "answer": "{'schema_version': '2.0', 'error_code': 'deadline_exceeded', 'message': 'Request deadline exceeded.', 'retryable': True}",
+    "cites": [],
+    "provider": null,
+    "warnings": null,
+    "secs": 45.5
+   },
+   {
+    "scope": "auto",
+    "q": "dieu kien tot nghiep uit",
+    "http": 504,
+    "status": 504,
+    "answer": "{'schema_version': '2.0', 'error_code': 'deadline_exceeded', 'message': 'Request deadline exceeded.', 'retryable': True}",
+    "cites": [],
+    "provider": null,
+    "warnings": null,
+    "secs": 45.5
+   },
+   {
+    "scope": "auto",
+    "q": "Thời tiết TP.HCM hôm nay bao nhiêu độ?",
+    "http": 504,
+    "status": 504,
+    "answer": "{'schema_version': '2.0', 'error_code': 'deadline_exceeded', 'message': 'Request deadline exceeded.', 'retryable': True}",
+    "cites": [],
+    "provider": null,
+    "warnings": null,
+    "secs": 45.5
+   }
+  ]
+ },
+ "after": {
+  "summary": {
+   "responded": 20,
+   "answered_with_citations": 7,
+   "median_s": 3.9,
+   "n": 20
+  },
+  "rows": [
+   {
+    "scope": "uit",
+    "q": "Hãy kể cho tôi câu chuyện về ngày Trường được thành lập.",
+    "http": 200,
+    "status": "answered",
+    "answer": "Trường Đại học Công nghệ Thông tin được thành lập theo Quyết định số 134/2006/QĐ-TTg ngày 08/06/2006 của Thủ tướng Chính phủ. [E04]",
+    "cites": [
+     "https://www.uit.edu.vn/bai-viet/tong-quan-ve-truong-dh-cong-nghe-thong-tin"
+    ],
+    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "degraded": false,
+    "warnings": [
+     "evidence_truncated:web-65992483141d-c0",
+     "evidence_truncated:web-ebfa8238b74f-c1"
+    ],
+    "route": "fast",
+    "secs": 4.4
+   },
+   {
+    "scope": "uit",
+    "q": "Những cột mốc nào đã làm nên 20 năm của Trường?",
+    "http": 200,
+    "status": "insufficient_evidence",
+    "answer": "Tài liệu hiện có không chứa thông tin cụ thể để trả lời câu hỏi này.",
+    "cites": [],
+    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "degraded": false,
+    "warnings": [],
+    "route": "primary",
+    "secs": 12.2
+   },
+   {
+    "scope": "uit",
+    "q": "Trường có những ngành học và phòng thí nghiệm nào nổi bật?",
+    "http": 200,
+    "status": "answered",
+    "answer": "UIT là trường đầu tiên và duy nhất thí điểm đào tạo thạc sĩ qua mạng, nơi đầu tiên đào tạo ngành An toàn Thông tin và là cơ sở đào tạo CNTT có số lượng thí sinh dự tuyển hàng đầu cả nước. [E03]\n\nSau 5 năm hoạt động (2006-2011), UIT đã có 05 khoa chuyên ngành, 01 phòng thí nghiệm cấp trường và 06 trung tâm. [E04]\n\nPhòng thí nghiệm An toàn Thông tin do PGS. TS. Phạm Văn Hậu giữ chức Trưởng phòng. [E05]\n\nPhòng thí nghiệm Truyền thông Đa phương tiện do TS. Nguyễn Vinh Tiệp giữ chức Trưởng phòng. [E0",
+    "cites": [
+     "https://www.uit.edu.vn/bai-viet/truong-dh-cntt-ky-niem-10-nam-thanh-lap",
+     "https://www.uit.edu.vn/bai-viet/ky-niem-5-nam-ngay-thanh-lap-truong-dai-hoc-cntt-2006-2011",
+     "https://www.uit.edu.vn/bai-viet/hoi-dong-khoa-hoc"
+    ],
+    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "degraded": false,
+    "warnings": [
+     "evidence_truncated:web-779c22fb2a76-c0",
+     "evidence_truncated:web-1e175bb27435-c1"
+    ],
+    "route": "fast",
+    "secs": 7.2
+   },
+   {
+    "scope": "uit",
+    "q": "Hãy kể về một cựu sinh viên truyền cảm hứng của Trường.",
+    "http": 200,
+    "status": "insufficient_evidence",
+    "answer": "Tài liệu hiện có không chứa thông tin cụ thể về một cựu sinh viên truyền cảm hứng của Trường. Chỉ có thông tin chung về hơn 40.000 cựu sinh viên và một số thành tựu chung, không có tên riêng hay câu chuyện truyền cảm hứng chi tiết.",
+    "cites": [],
+    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "degraded": false,
+    "warnings": [
+     "evidence_truncated:web-86eb4817b17b-c0",
+     "evidence_truncated:web-f568c8171188-c1"
+    ],
+    "route": "primary",
+    "secs": 2.7
+   },
+   {
+    "scope": "uit",
+    "q": "Một ngày trong đời một sinh viên năm nhất ở đây sẽ ra sao?",
+    "http": 200,
+    "status": "insufficient_evidence",
+    "answer": "Tài liệu hiện có không chứa thông tin cụ thể để trả lời câu hỏi này.",
+    "cites": [],
+    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "degraded": false,
+    "warnings": [],
+    "route": "fast",
+    "secs": 3.7
+   },
+   {
+    "scope": "uit",
+    "q": "Trường hình dung 10 năm tiếp theo sẽ như thế nào?",
+    "http": 200,
+    "status": "insufficient_evidence",
+    "answer": "Tài liệu hiện có không chứa thông tin cụ thể để trả lời câu hỏi này.",
+    "cites": [],
+    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "degraded": false,
+    "warnings": [
+     "evidence_truncated:web-4700e8683016-c0",
+     "evidence_truncated:web-86eb4817b17b-c1"
+    ],
+    "route": "fast",
+    "secs": 3.2
+   },
+   {
+    "scope": "cnpm",
+    "q": "Hãy kể cho tôi nghe Khoa Công nghệ Phần mềm đã ra đời như thế nào.",
+    "http": 200,
+    "status": "insufficient_evidence",
+    "answer": "Tài liệu hiện có không chứa thông tin cụ thể để trả lời câu hỏi này.",
+    "cites": [],
+    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "degraded": false,
+    "warnings": [
+     "evidence_truncated:web-df28c497a489-c0",
+     "evidence_truncated:web-a6a10f2d7bc7-c1"
+    ],
+    "route": "fast",
+    "secs": 3.7
+   },
+   {
+    "scope": "cnpm",
+    "q": "Sinh viên Khoa Công nghệ Phần mềm sẽ học những gì?",
+    "http": 200,
+    "status": "answered",
+    "answer": "Sinh viên trình bày được kiến thức nền tảng trong khoa học tự nhiên và khoa học xã hội, đồng thời giải thích được cách vận dụng các kiến thức đó vào Kỹ thuật Phần mềm và thực tiễn. [E01]\n\nSinh viên trình bày được kiến thức nền tảng và chuyên sâu về Công nghệ Thông tin và Kỹ thuật Phần mềm, đồng thời giải thích được cách vận dụng các kiến thức đó vào thực tiễn. [E02]\n\nSinh viên được trang bị kiến thức tổng quát về quy trình xây dựng, quản lý và bảo trì hệ thống phần mềm; có khả năng phân tích, th",
+    "cites": [
+     "https://daa.uit.edu.vn/content/cu-nhan-nganh-ky-thuat-phan-mem-ap-dung-tu-khoa-20-2025",
+     "https://daa.uit.edu.vn/content/cu-nhan-nganh-ky-thuat-phan-mem-ap-dung-tu-khoa-20-2025",
+     "https://se.uit.edu.vn/vi/gioi-thieu/tong-quan-khoa-cnpm.html",
+     "https://daa.uit.edu.vn/content/cu-nhan-nganh-ky-thuat-phan-mem-ap-dung-tu-khoa-20-2025"
+    ],
+    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "degraded": false,
+    "warnings": [],
+    "route": "primary",
+    "secs": 10.5
+   },
+   {
+    "scope": "cnpm",
+    "q": "Đồ án tốt nghiệp Capstone của Khoa hoạt động ra sao?",
+    "http": 200,
+    "status": "insufficient_evidence",
+    "answer": "Tài liệu hiện có không chứa thông tin cụ thể về Đồ án tốt nghiệp Capstone của Khoa Công nghệ Phần mềm (CNPM).",
+    "cites": [],
+    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "degraded": false,
+    "warnings": [],
+    "route": "fast",
+    "secs": 4.1
+   },
+   {
+    "scope": "cnpm",
+    "q": "Hãy kể về một cựu sinh viên kỹ sư phần mềm đáng nhớ.",
+    "http": 200,
+    "status": "insufficient_evidence",
+    "answer": "Tài liệu hiện có không chứa thông tin cụ thể về cựu sinh viên kỹ sư phần mềm đáng nhớ. Các bằng chứng chỉ nhắc về sinh viên ngành An toàn thông tin và yêu cầu chương trình đào tạo Khoa Công nghệ Phần mềm, không có dữ liệu về cựu sinh viên kỹ sư phần mềm nào.",
+    "cites": [],
+    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "degraded": false,
+    "warnings": [
+     "evidence_truncated:web-ddcdf221aeaa-c0"
+    ],
+    "route": "primary",
+    "secs": 3.3
+   },
+   {
+    "scope": "cnpm",
+    "q": "Khoa hợp tác với những doanh nghiệp nào?",
+    "http": 200,
+    "status": "insufficient_evidence",
+    "answer": "Tài liệu hiện có không chứa thông tin cụ thể về doanh nghiệp nào hợp tác với Khoa Công nghệ Phần mềm (CNPM).",
+    "cites": [],
+    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "degraded": false,
+    "warnings": [],
+    "route": "fast",
+    "secs": 3.8
+   },
+   {
+    "scope": "cnpm",
+    "q": "Trong kỷ nguyên AI, kỹ sư phần mềm của Khoa sẽ thay đổi ra sao?",
+    "http": 200,
+    "status": "insufficient_evidence",
+    "answer": "Tài liệu hiện có không chứa thông tin cụ thể để trả lời câu hỏi này.",
+    "cites": [],
+    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "degraded": false,
+    "warnings": [
+     "evidence_truncated:web-df28c497a489-c0"
+    ],
+    "route": "fast",
+    "secs": 5.3
+   },
+   {
+    "scope": "auto",
+    "q": "Điều kiện tốt nghiệp đại học tại UIT là gì?",
+    "http": 200,
+    "status": "insufficient_evidence",
+    "answer": "Tài liệu hiện có không chứa thông tin cụ thể để trả lời câu hỏi này.",
+    "cites": [],
+    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "degraded": false,
+    "warnings": [
+     "evidence_truncated:web-f6e4d8e959e5-c1"
+    ],
+    "route": "fast",
+    "secs": 3.5
+   },
+   {
+    "scope": "auto",
+    "q": "UIT được thành lập năm nào và có những khoa nào?",
+    "http": 200,
+    "status": "insufficient_evidence",
+    "answer": "Tài liệu hiện có không chứa thông tin cụ thể để trả lời câu hỏi này.",
+    "cites": [],
+    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "degraded": false,
+    "warnings": [],
+    "route": "fast",
+    "secs": 3.2
+   },
+   {
+    "scope": "auto",
+    "q": "Chuẩn đầu ra tiếng Anh của UIT là gì?",
+    "http": 200,
+    "status": "answered",
+    "answer": "Từ Khóa tuyển sinh 2024 trở đi yêu cầu chứng chỉ tiếng Anh quốc tế TOEIC 4 kỹ năng tối thiểu Nghe - Đọc 450 điểm và Nói - Viết 185 điểm, hoặc tương đương. [E01]\n\nKhóa 2022-2023 yêu cầu TOEIC 4 kỹ năng Nghe - Đọc 450 điểm và Nói - Viết 205 điểm. [E01]\n\nKhóa 2019-2021 yêu cầu TOEIC 4 kỹ năng Nghe - Đọc 675 điểm và Nói - Viết 205 điểm. [E01]",
+    "cites": [
+     "https://daa.uit.edu.vn/content/huong-dan-sinh-vien-dai-hoc-he-chinh-quy-thuc-hien-cac-quy-dinh-ve-chuan-qua-trinh-va-chuan"
+    ],
+    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "degraded": false,
+    "warnings": [],
+    "route": "primary",
+    "secs": 4.0
+   },
+   {
+    "scope": "auto",
+    "q": "Học phí UIT năm 2025 là bao nhiêu?",
+    "http": 200,
+    "status": "answered",
+    "answer": "Năm học 2025-2026, chương trình chuẩn (đại trà) là 37.000.000 VNĐ/năm. [E01]\n\nChương trình Chất lượng cao khóa 2025 là 55 triệu/năm. [E01]",
+    "cites": [
+     "https://tuyensinh.uit.edu.vn/hoc-phi-hoc-bong"
+    ],
+    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "degraded": false,
+    "warnings": [],
+    "route": "primary",
+    "secs": 4.2
+   },
+   {
+    "scope": "auto",
+    "q": "Điểm chuẩn ngành Khoa học máy tính UIT 2025?",
+    "http": 200,
+    "status": "answered",
+    "answer": "Điểm chuẩn ngành Khoa học máy tính UIT năm 2025 là 27,2. [E03]",
+    "cites": [
+     "https://tuyensinh.uit.edu.vn/2025-thong-bao-diem-trung-tuyen-phuong-thuc-xet-ket-qua-thi-tot-nghiep-thpt-nam-2025"
+    ],
+    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "degraded": false,
+    "warnings": [
+     "evidence_truncated:web-2de62ab6eb9f-c0",
+     "evidence_truncated:web-94ae5af5882f-c1"
+    ],
+    "route": "fast",
+    "secs": 3.5
+   },
+   {
+    "scope": "auto",
+    "q": "Sinh viên bị cảnh báo học vụ khi nào?",
+    "http": 200,
+    "status": "insufficient_evidence",
+    "answer": "Tài liệu hiện có không chứa thông tin cụ thể về thời điểm sinh viên bị cảnh báo học vụ. Các bằng chứng chỉ đề cập đến chế tài học vụ do không đạt chuẩn quá trình ngoại ngữ, không phải cảnh báo học vụ.",
+    "cites": [],
+    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "degraded": false,
+    "warnings": [
+     "evidence_truncated:web-779c22fb2a76-c0",
+     "evidence_truncated:web-d14e97bac153-c1"
+    ],
+    "route": "fast",
+    "secs": 3.7
+   },
+   {
+    "scope": "auto",
+    "q": "dieu kien tot nghiep uit",
+    "http": 200,
+    "status": "answered",
+    "answer": "Sinh viên Chương trình đào tạo Khoa Công nghệ Phần mềm (CNPM) phải tích lũy tối thiểu 130 tín chỉ, hoàn thành các môn học bắt buộc của chương trình tương ứng với chuyên ngành, đồng thời đáp ứng đầy đủ các điều kiện khác theo quy chế đào tạo hiện hành của Trường Đại học Công nghệ Thông Tin. [E01]",
+    "cites": [
+     "https://daa.uit.edu.vn/content/cu-nhan-nganh-ky-thuat-phan-mem-ap-dung-tu-khoa-20-2025"
+    ],
+    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "degraded": false,
+    "warnings": [],
+    "route": "fast",
+    "secs": 6.0
+   },
+   {
+    "scope": "auto",
+    "q": "Thời tiết TP.HCM hôm nay bao nhiêu độ?",
+    "http": 200,
+    "status": "insufficient_evidence",
+    "answer": "Tài liệu hiện có không chứa thông tin cụ thể để trả lời câu hỏi này.",
+    "cites": [],
+    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "degraded": false,
+    "warnings": [],
+    "route": "primary",
+    "secs": 13.3
+   }
+  ]
+ }
+}

@@ -113,7 +113,7 @@ def _raise_http_for_rag_error(exc: RagError) -> None:
 @health_router.get("/health/live")
 async def health_live():
     """Minimal liveness probe — never makes external/provider calls."""
-    return {"status": "alive", "version": "2.0.0"}
+    return {"status": "alive", "version": "2.1.0"}
 
 
 @health_router.get("/health/ready")

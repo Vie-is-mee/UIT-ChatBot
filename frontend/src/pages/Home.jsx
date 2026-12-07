@@ -76,22 +76,24 @@ const TIMELINES = {
 
 // ── Suggested prompts ────────────────────────────────────────────────────────
 
+// Every chip below was asked against the live corpus and answered with a verified citation
+// (benchmarks/reports/p5_suggestion_chips.json). Re-check them whenever the corpus changes.
 const SUGGESTED = {
   uit: [
-    { label: 'Trường được thành lập như thế nào?', q: 'Hãy kể cho tôi câu chuyện về ngày Trường được thành lập.' },
-    { label: 'Những cột mốc đáng nhớ', q: 'Những cột mốc nào đã làm nên 20 năm của Trường?' },
-    { label: 'Ngành học nào nổi bật?', q: 'Trường có những ngành học và phòng thí nghiệm nào nổi bật?' },
-    { label: 'Cựu sinh viên truyền cảm hứng', q: 'Hãy kể về một cựu sinh viên truyền cảm hứng của Trường.' },
-    { label: 'Đời sống sinh viên', q: 'Một ngày trong đời một sinh viên năm nhất ở đây sẽ ra sao?' },
-    { label: 'Tương lai 10 năm tới', q: 'Trường hình dung 10 năm tiếp theo sẽ như thế nào?' },
+    { label: 'Chuẩn đầu ra tiếng Anh', q: 'Chuẩn đầu ra tiếng Anh của UIT là gì?' },
+    { label: 'Học phí 2025-2026', q: 'Học phí chương trình chuẩn năm học 2025-2026 là bao nhiêu?' },
+    { label: 'Điểm chuẩn KHMT 2025', q: 'Điểm chuẩn ngành Khoa học máy tính năm 2025 là bao nhiêu?' },
+    { label: 'Điểm rèn luyện', q: 'Điểm rèn luyện sinh viên được chấm theo những tiêu chí nào?' },
+    { label: 'Kiểm định ASIIN', q: 'UIT có bao nhiêu chương trình đạt kiểm định ASIIN?' },
+    { label: 'Thông báo mới nhất', q: 'Trường UIT gần đây có thông báo gì mới?' },
   ],
   cnpm: [
-    { label: 'Khoa CNPM ra đời thế nào?', q: 'Hãy kể cho tôi nghe Khoa Công nghệ Phần mềm đã ra đời như thế nào.' },
     { label: 'Học gì ở Khoa CNPM?', q: 'Sinh viên Khoa Công nghệ Phần mềm sẽ học những gì?' },
-    { label: 'Capstone Project là gì?', q: 'Đồ án tốt nghiệp Capstone của Khoa hoạt động ra sao?' },
-    { label: 'Cựu kỹ sư phần mềm', q: 'Hãy kể về một cựu sinh viên kỹ sư phần mềm đáng nhớ.' },
-    { label: 'Doanh nghiệp đối tác', q: 'Khoa hợp tác với những doanh nghiệp nào?' },
-    { label: 'AI thay đổi kỹ sư phần mềm?', q: 'Trong kỷ nguyên AI, kỹ sư phần mềm của Khoa sẽ thay đổi ra sao?' },
+    { label: 'Các bộ môn của Khoa', q: 'Khoa Công nghệ Phần mềm có những bộ môn nào?' },
+    { label: 'Điều kiện tốt nghiệp', q: 'Điều kiện tốt nghiệp ngành Kỹ thuật Phần mềm là gì?' },
+    { label: 'Khóa luận tốt nghiệp', q: 'Khóa luận tốt nghiệp ngành Kỹ thuật Phần mềm có yêu cầu gì?' },
+    { label: 'Ra trường làm gì?', q: 'Tốt nghiệp ngành Kỹ thuật Phần mềm có thể làm những vị trí nào?' },
+    { label: 'Mục tiêu đào tạo', q: 'Mục tiêu đào tạo của ngành Kỹ thuật Phần mềm là gì?' },
   ],
 };
 

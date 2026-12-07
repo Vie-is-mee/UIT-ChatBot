@@ -398,6 +398,7 @@ class PipelineTelemetry(StrictModel):
     web_hits: int = Field(default=0, ge=0)
     stage_timings_ms: Dict[str, float] = Field(default_factory=dict)
     ttft_ms: Optional[float] = None
+    top_rerank_logit: Optional[float] = None
 
     @field_validator("ttft_ms")
     @classmethod
