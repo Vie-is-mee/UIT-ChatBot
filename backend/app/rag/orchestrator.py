@@ -147,6 +147,7 @@ class RagOrchestrator:
         session_store: Optional[SessionStore] = None,
         reranker: Any = None,
         min_rerank_logit: Optional[float] = None,
+        degraded_min_rerank_logit: Optional[float] = None,
         enable_private_refusal: bool = True,
         diacritic_restorer: Optional[GuardedDiacriticRestorer] = None,
         skip_reranker_on_unaccented: bool = True,
@@ -206,6 +207,11 @@ class RagOrchestrator:
             self._min_rerank_logit: Optional[float] = tau_f
         else:
             self._min_rerank_logit = None
+        # Stricter gate for degraded (LLM-unavailable, extractive) answers: a verbatim quote is only
+        # served when the cross-encoder is confident the passage is about the question.
+        self._degraded_min_rerank_logit: Optional[float] = (
+            float(degraded_min_rerank_logit) if degraded_min_rerank_logit is not None else None
+        )
         self._enable_private_refusal: bool = bool(enable_private_refusal)
         self._diacritic_restorer: Optional[GuardedDiacriticRestorer] = diacritic_restorer
         self._skip_reranker_on_unaccented: bool = bool(skip_reranker_on_unaccented)
@@ -1298,7 +1304,10 @@ class RagOrchestrator:
                     # Audit escalated Primary draft with independent NLI judge when available
                     if self._nli_verifier is not None:
                         esc_nli = self._nli_verifier
-                        if esc_nli.model_id == self._provider.describe().model and self._secondary_nli_verifier is not None:
+                        # Judge must differ from the model that actually wrote the draft (with failover
+                        # that is not necessarily the chain's nominal Primary).
+                        esc_model = (esc_draft.provider_info or self._provider.describe()).model
+                        if esc_nli.model_id == esc_model and self._secondary_nli_verifier is not None:
                             esc_nli = self._secondary_nli_verifier
                         if budget.remaining_seconds() >= esc_nli.min_budget_seconds:
                             ver_esc = await esc_nli.verify_entailment(ver_esc, esc_evidence, budget=budget)
@@ -1322,6 +1331,36 @@ class RagOrchestrator:
                     timings["escalation_ms"] = round((time.perf_counter() - t_esc) * 1000.0, 2)
                     yield ("stage", {"stage": "escalating_primary", "status": "finished", "elapsed_ms": timings["escalation_ms"]})
 
+            # Stage 4.8: Degraded-mode relevance gate (P5)
+            draft_prov = final_draft.provider_info or prov_info
+            if (
+                draft_prov.degraded
+                and self._degraded_min_rerank_logit is not None
+                and ver.status in (AnswerStatus.ANSWERED, AnswerStatus.PARTIAL)
+                and (top_ce_logit is None or top_ce_logit < self._degraded_min_rerank_logit)
+            ):
+                gate_text = (
+                    "Các mô hình ngôn ngữ đang tạm thời không phản hồi và đoạn tài liệu tìm được chưa đủ "
+                    "liên quan để trích dẫn trực tiếp. Hệ thống từ chối suy đoán; bạn vui lòng hỏi lại sau ít phút."
+                )
+                ver = VerificationResult(
+                    status=AnswerStatus.INSUFFICIENT_EVIDENCE,
+                    claims=[
+                        ClaimUnit(
+                            claim_id="C01",
+                            kind="limitation",
+                            text=gate_text,
+                            evidence_ids=[],
+                            support_status=ClaimSupportStatus.UNVERIFIED,
+                            semantic_status=SemanticStatus.NOT_CHECKED,
+                        )
+                    ],
+                    citations=[],
+                    rendered_answer=gate_text,
+                    warnings=list(ver.warnings) + ["degraded_relevance_gate_abstained"],
+                    rejected_units=list(ver.rejected_units),
+                )
+
             yield ("stage", {"stage": "verifying", "status": "finished"})
 
             # In buffered_verified mode, emit verified units only AFTER full structural + NLI verification
@@ -1337,8 +1376,12 @@ class RagOrchestrator:
                         },
                     )
 
-            all_warnings = list(dict.fromkeys(list(temp_dec.warnings) + pack_warns + ver.warnings + repair_warnings + nli_warnings))
             used_prov = final_draft.provider_info or prov_info
+            # A degraded (LLM-unavailable) answer is flagged so it is never cached and the UI can say so.
+            degraded_warnings = ["llm_unavailable_extractive_fallback"] if used_prov.degraded else []
+            all_warnings = list(dict.fromkeys(
+                list(temp_dec.warnings) + pack_warns + ver.warnings + repair_warnings + nli_warnings + degraded_warnings
+            ))
             timings["total_ms"] = round((time.perf_counter() - t_start) * 1000.0, 2)
             self.last_turn_timings = dict(timings)
             ttft_val = final_draft.ttft_ms
@@ -1358,6 +1401,7 @@ class RagOrchestrator:
                 web_hits=web_hits,
                 stage_timings_ms=dict(timings),
                 ttft_ms=ttft_val,
+                top_rerank_logit=top_ce_logit,
             )
             env = self._build_policy_envelope(
                 request_id=request_id,

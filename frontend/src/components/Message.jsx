@@ -115,6 +115,15 @@ export default function Message({ msg, pal, brand, onChip, onEdit, index, canEdi
           </div>
         )}
 
+        {msg.provider?.degraded && (
+          <div role="status" style={{
+            marginBottom: 8, padding: '6px 10px', borderRadius: 8, fontSize: 12,
+            background: `${pal.gold}18`, border: `1px solid ${pal.gold}55`, color: pal.ink,
+          }}>
+            Các mô hình ngôn ngữ đang quá tải, nên đây là các câu trích nguyên văn từ nguồn chính thức (chế độ dự phòng). Bạn có thể hỏi lại sau ít phút để nhận câu trả lời tổng hợp.
+          </div>
+        )}
+
         <div style={{
           padding: '16px 18px', borderRadius: '4px 16px 16px 16px',
           background: `linear-gradient(180deg, ${pal.soft}, ${pal.panel})`,

@@ -24,7 +24,9 @@
 | **Cross-Model Semantic NLI Hallucination Catch** | **`F1 = 1.0000` (`6/6` caught, `0/6` FRR)** | Structural-bypass traps | [`p3a_architecture_summary.json`](benchmarks/reports/p3a_architecture_summary.json) |
 | **Live LLM Security & SSRF Red-Team Audits** | **`0/16` live bypasses · `0` spam/SSRF leaks** | 8 Red-Team rounds (`0 CRIT / 0 HIGH`) | [`AUDIT_REGISTER.md`](docs/uit-rag-v2/AUDIT_REGISTER.md) |
 | **Incremental SHA-256 Vector Rebuild** | **`2.37 s` (`27.71×` speedup)** | `65.62 s` full rebuild | [`p1_perf_summary.json`](benchmarks/reports/p1_perf_summary.json) |
-| **Automated CI Regression Suite** | **`71/71` pytest · `5/5` Node · ESLint 0 errors** | GitHub Actions Ubuntu CI | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
+| **Upstream-Outage Resilience (`P5`, live incident)** | **`20/20` responses, median `3.9 s`, `0` deadline errors** | `1/20` responses; `19/20` hit the `45 s` deadline | [`p5_prod_incident_probe.json`](benchmarks/reports/p5_prod_incident_probe.json) |
+| **Production-Parity Sealed Run, Primary `550B` Down (`P5`)** | **`89.58%` (`43/48`) · FAR `0/8` · `0` errors** | `G6v2` `95.83%` measured with a healthy `550B` | [`p5_failover_summary.json`](benchmarks/reports/p5_failover_summary.json) |
+| **Automated CI Regression Suite** | **`78/78` pytest · `5/5` Node · ESLint 0 errors** | GitHub Actions Ubuntu CI | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
 
 ---
 
@@ -50,8 +52,11 @@ flowchart TD
     MERGE --> PACK["Bounded Evidence Packer (E01..En) + Dynamic Context Pruning"]
     PACK --> ROUTER["Confidence & Complexity Router (DEV-Calibrated Logit + Live-Web Fast-Path)"]
 
-    ROUTER -->|"Complex / Temporal / Multi-Doc"| CORE1["Primary Core: nvidia/nemotron-3-ultra-550b-a55b:free"]
-    ROUTER -->|"High-Conf Factoid / Fresh Live Web"| CORE2["Fast Core: nvidia/nemotron-3.5-super-vl:free (JSON mode)"]
+    ROUTER -->|"Complex / Temporal / Multi-Doc"| CORE1["Primary Chain: 550B -> Super-VL -> Lightning"]
+    ROUTER -->|"High-Conf Factoid / Fresh Live Web"| CORE2["Fast Chain: Super-VL (JSON) -> Lightning -> 550B"]
+    CORE1 -.->|"All members down (breakers open)"| DEG["Degraded: local extractive quotes + DEV-calibrated relevance gate (never cached)"]
+    CORE2 -.-> DEG
+    DEG --> VER
 
     CORE1 --> VER["Deterministic Verifier: Exact Span + Code + Date + Number + Verbatim *.uit.edu.vn URL Guard"]
     CORE2 --> VER
@@ -65,6 +70,11 @@ flowchart TD
 
 ### Key Architectural Innovations
 
+0. **Failover Chains, Circuit Breakers & First-Token Watchdog (`P5`):**
+   - Every OpenRouter attempt is abandoned if no token arrives within `10 s` (SSE keep-alive comments do not count) and is capped at `25 s` wall-clock; a timed-out model is **not** retried, the chain moves to the next model.
+   - One circuit breaker per upstream model, shared by the Primary and Fast chains: a stalled model is skipped for `120 s`, then probed again (half-open).
+   - If every model is down, the local extractive provider serves verbatim quotes **only** when the cross-encoder top logit is `>= 1.2` (calibrated on `dev_p1`); otherwise it abstains. Degraded answers carry `provider.degraded=true`, a UI notice, and are never cached.
+   - Serving (`app/main.py`) and the P5 benchmark build the stack with the same function, [`app/rag/providers/factory.py`](backend/app/rag/providers/factory.py), so the measured configuration is the deployed one.
 1. **SSRF-Pinned Selective Live UIT Web Search (`P4`):**
    - Because university announcements (exam timetables, course registration, scholarships, portal migrations) change weekly, UIT-RAG runs an async **`LiveUitWebSearcher`** over **`AsyncSafeHttpFetcher`** featuring **connection-time IP pinning + TLS SNI certificate validation** (`follow_redirects=False`, hop-by-hop re-validation, RFC1918/loopback/metadata/CGNAT/IPv4-mapped IPv6 blocking, streaming `1 MiB` byte cap).
    - Concurrently harvests **6 official UIT portals** (`daa.uit.edu.vn`, `www.uit.edu.vn`, `oep.uit.edu.vn`, `ctsv.uit.edu.vn`, `tuyensinh.uit.edu.vn`, `se.uit.edu.vn`) with background startup pre-warming, **5-minute TTL + 30-minute Stale-While-Revalidate (SWR)** hub cache (`< 2 ms` warm lookup), and **10-minute bounded LRU per-article cache** (`1,784×` speedup).
@@ -168,13 +178,43 @@ Measured live against 6 real official `*.uit.edu.vn` portals via IP-pinned TLS/S
 
 ---
 
+### 6. Reliability Under Upstream Outage (`P5` — production incident, 7 Dec 2026)
+
+**Incident.** On 7 Dec 2026 the deployed demo answered nothing: the Primary model `nemotron-3-ultra-550b-a55b:free` accepted requests but sent no token for 60 s+, while Super-VL and Lightning answered in 2–4 s. The provider had no per-model timeout and no failover, so every question waited out the `45 s` request deadline and returned `deadline_exceeded`.
+
+**Fix.** First-token watchdog, failover chains with shared per-model circuit breakers, and a gated extractive fallback (see Key Architectural Innovations §0). Same question set, same corpus (`sha256:bb9664e8…`):
+
+| 20-question probe (12 UI suggestion chips + 8 student questions) | Responded | Answered with citations | Median latency |
+|---|---:|---:|---:|
+| Production before fix (`v2.0.0`) | `1/20` | `1/20` | `45.5 s` (19 deadline errors) |
+| After fix (`v2.1.0`, local, same `550B` outage) | **`20/20`** | `7/20` | **`3.9 s`** |
+
+**Sealed benchmarks with the production stack** (`run_p5_failover_suite.py`, 7 Dec 2026, `550B` stalled for the whole run; prompts and thresholds not tuned on these splits):
+
+| Arm | Split | Strict Task Success | Answerable Coverage | Unanswerable FAR ↓ | Errors / Deadlines | E2E p50 / p95 |
+|---|---|---:|---:|---:|---:|---:|
+| `G7` failover, live `:free` models | Sealed `test_p1` (`n=48`) | **0.8958 (43/48)** | 0.9211 | **0.0000 (0/8)** | **0 / 0** | 4.84 s / 14.30 s |
+| `G7` failover, live `:free` models | Sealed D2 (`n=36`) | **0.9167 (33/36)** | 1.0000 | **0.0000 (0/6)** | **0 / 0** | 1.79 s / 12.88 s |
+| All LLMs forced down, no relevance gate | Sealed `test_p1` | 0.7083 | 1.0000 | 0.5000 (4/8) | 0 / 0 | 3.43 s / 4.09 s |
+| **All LLMs forced down, gate `τ=1.2`** | Sealed `test_p1` | 0.6875 | 0.8684 | **0.1250 (1/8)** | 0 / 0 | 2.75 s / 3.15 s |
+| **All LLMs forced down, gate `τ=1.2`** | Sealed D2 | 0.9167 | 0.8750 | **0.0000 (0/6)** | 0 / 0 | 0.73 s / 1.04 s |
+
+- The sealed runs used breakers that opened on the first failure; the shipped default (`3` fast errors, or one stall) plus a forced probe when all breakers are open was added afterwards and only changes behaviour on fast `429`/`5xx` errors, none of which occurred in these runs (all recorded failures were stalls).
+- `G7` is lower than `G6v2` (`95.83%`) because the strongest model was unavailable for the entire run: 46/48 answers came from Super-VL. The comparison isolates availability, not a quality regression; `G6v2` remains the best result with a healthy `550B`.
+- The gate threshold was chosen on `dev_p1` only ([`p5_degraded_gate_calibration.json`](benchmarks/reports/p5_degraded_gate_calibration.json)): smallest logit at which no unanswerable DEV question is served, plus a `0.25` margin. On the sealed `test_p1` one unanswerable question still passes the gate (FAR `1/8`, equal to the DEV-calibrated extractive baseline `G1b`). The degraded mode is a last resort and is labelled as such in the UI.
+- **Question-target field.** The grounded JSON now starts with a `focus` field that restates what the question asks. On 8 paraphrases of *"Chuẩn đầu ra tiếng Anh của UIT là gì?"* the fallback model had answered with the university's English name 4/8 times; with `focus`, 8/8 cite the TOEIC requirement. The synonym example in the prompt deliberately uses a different pair (`học phí ~ mức thu`).
+- **Why only 7/20 answered after the fix:** the other 13 are correct refusals: the 7 old storytelling chips and *cảnh báo học vụ* have no supporting text in the corpus, the weather question is out of domain, and two are stricter than before. *"Điều kiện tốt nghiệp đại học tại UIT là gì?"* used to be answered with the Software Engineering programme's condition (130 credits), i.e. one programme's rule presented as university-wide; with the `focus` field it now abstains. The two-part *"thành lập năm nào và có những khoa nào?"* went from a partial answer to a refusal. Both are recorded as trade-offs, not hidden.
+- **Suggestion chips.** 7 of the 12 old storytelling chips were correctly refused (the corpus has no such content). They were replaced by 12 questions verified against the corpus: 12/12 answered with citations ([`p5_suggestion_chips.json`](benchmarks/reports/p5_suggestion_chips.json)).
+
+---
+
 ## Tested Quickstart & Verification
 
 ```bash
 # 1. Install core & test dependencies (Python 3.11+)
 pip install -r backend/requirements-dev.txt
 
-# 2. Run all 71 backend, security, SSRF, P1–P4, and benchmark unit tests (100% offline)
+# 2. Run all 78 backend, security, SSRF, P1–P5, and benchmark unit tests (100% offline)
 python -m pytest backend/tests benchmarks/tests -q
 
 # 3. Verify frontend ESLint, Vite production build, and Node SSE/XSS/Trace tests (Node 22+)
@@ -201,6 +241,8 @@ python benchmarks/uit_rag_bench/run_p2_openrouter_suite.py
 python benchmarks/uit_rag_bench/run_p3a_suite.py
 python benchmarks/uit_rag_bench/run_p3b_latency_suite.py
 python benchmarks/uit_rag_bench/run_p4_web_latency_bench.py
+python benchmarks/uit_rag_bench/calibrate_p5_degraded_gate.py   # dev_p1 only
+python benchmarks/uit_rag_bench/run_p5_failover_suite.py
 ```
 
 ---
@@ -218,6 +260,8 @@ Ready-to-deploy blueprint: [`render.yaml`](render.yaml) & lightweight [`backend/
 | `WEB_SEARCH_ENABLED` | `true` | Enables SSRF-pinned parallel Live UIT Web Search (`WEB_SEARCH_TOTAL_BUDGET_SECONDS=3.5`) |
 | `AUTO_INIT_INDEX_ON_STARTUP` | `true` | Auto-builds `legacy_official_v1` (182 chunks) offline on Render's ephemeral disk |
 | `REQUEST_DEADLINE_SECONDS` | `45.0` | End-to-end monotonic request budget |
+| `LLM_FIRST_TOKEN_TIMEOUT_SECONDS` / `LLM_ATTEMPT_TIMEOUT_SECONDS` | `10.0` / `25.0` | Abandon a stalled model and fail over (defaults; no need to set) |
+| `LLM_BREAKER_COOLDOWN_SECONDS` / `LLM_DEGRADED_MIN_RERANK_LOGIT` | `120.0` / `1.2` | Skip a failed model; relevance gate for degraded answers (defaults) |
 | `FRONTEND_URL` / `CORS_ALLOWED_ORIGINS` | `https://<your-app>.vercel.app` | Strict CORS allowlist (never `*` with credentials) |
 
 ---
@@ -239,7 +283,9 @@ Ready-to-deploy blueprint: [`render.yaml`](render.yaml) & lightweight [`backend/
 
 1. **Legacy Gemini/Groq A0 Baseline:** Live legacy Gemini (`GOOGLE_API_KEY`) was intentionally not re-run; all modern cloud benchmarks (`G2–G6v2`, `P4`) ran live over OpenRouter `:free`-only models (`0` paid calls).
 2. **Domain Benchmark Review Status:** `D1-P0` and `D1-P1` remain honestly labeled `assistant_generated / single_review_provisional` (independent evaluation comes from deterministic `CampusSim D2` and external `mteb/VieQuADRetrieval` `D3`).
-3. **Tracked Legacy Feedback History:** Legacy `backend/data/feedback/{likes,dislikes}.json` files from commit `9e6108ff` remain untouched on disk and in Git history awaiting owner-side remediation if desired.
+3. **Corpus coverage:** the active bundle has 182 official chunks. Common student topics such as academic warning (*cảnh báo học vụ*) are not covered, and the system correctly refuses them; expanding the corpus would invalidate the sealed benchmark splits and is left for a versioned `D1-P2` release.
+4. **Upstream availability:** all generation uses free-tier models whose availability is outside this project's control; P5 numbers were measured during a real Primary-model outage and will differ on other days.
+5. **Tracked Legacy Feedback History:** Legacy `backend/data/feedback/{likes,dislikes}.json` files from commit `9e6108ff` remain untouched on disk and in Git history awaiting owner-side remediation if desired.
 
 ## License
 

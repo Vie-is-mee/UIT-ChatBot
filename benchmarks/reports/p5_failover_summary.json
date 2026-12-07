@@ -1,0 +1,288 @@
+{
+  "arms": {
+    "down_d2": {
+      "denominators": {
+        "answerable_qids": 24,
+        "clarification_gold_qids": 4,
+        "clarification_pred_qids": 4,
+        "conflict_qids": 2,
+        "emitted_claim_citations": 34,
+        "required_oracle_claims": 44,
+        "temporal_qids": 4,
+        "total_qids": 36,
+        "unanswerable_qids": 6
+      },
+      "metrics": {
+        "answerable_coverage": 0.875,
+        "availability": 1.0,
+        "citation_structural_validity": 1.0,
+        "strict_task_success": 0.9167,
+        "unanswerable_false_answer_rate": 0.0
+      },
+      "run_id": "p5_all_llm_down_d2_gated_20261207",
+      "telemetry": {
+        "deadline_exceeded": 0,
+        "degraded_answers": 30,
+        "e2e_elapsed_ms": {
+          "mean": 668.96,
+          "n": 36,
+          "p50": 730.38,
+          "p95": 1036.72
+        },
+        "errors": {},
+        "final_breaker_state": {
+          "nvidia/nemotron-3-ultra-550b-a55b:free": "open",
+          "nvidia/nemotron-3.5-lightning:free": "open",
+          "nvidia/nemotron-3.5-super-vl:free": "open"
+        },
+        "served_by": {
+          "local_extractive": 30,
+          "nvidia/nemotron-3-ultra-550b-a55b:free": 6
+        },
+        "ttft_ms": {
+          "mean": null,
+          "n": 0,
+          "p50": null,
+          "p95": null
+        }
+      }
+    },
+    "down_d2_nogate": {
+      "denominators": {
+        "answerable_qids": 24,
+        "clarification_gold_qids": 4,
+        "clarification_pred_qids": 4,
+        "conflict_qids": 2,
+        "emitted_claim_citations": 40,
+        "required_oracle_claims": 44,
+        "temporal_qids": 4,
+        "total_qids": 36,
+        "unanswerable_qids": 6
+      },
+      "metrics": {
+        "answerable_coverage": 1.0,
+        "availability": 1.0,
+        "citation_structural_validity": 1.0,
+        "strict_task_success": 1.0,
+        "unanswerable_false_answer_rate": 0.0
+      },
+      "run_id": "p5_all_llm_down_d2_20261207",
+      "telemetry": {
+        "deadline_exceeded": 0,
+        "degraded_answers": 30,
+        "e2e_elapsed_ms": {
+          "mean": 535.23,
+          "n": 36,
+          "p50": 518.6,
+          "p95": 1008.79
+        },
+        "errors": {},
+        "final_breaker_state": {
+          "nvidia/nemotron-3-ultra-550b-a55b:free": "open",
+          "nvidia/nemotron-3.5-lightning:free": "open",
+          "nvidia/nemotron-3.5-super-vl:free": "open"
+        },
+        "served_by": {
+          "local_extractive": 30,
+          "nvidia/nemotron-3-ultra-550b-a55b:free": 6
+        },
+        "ttft_ms": {
+          "mean": null,
+          "n": 0,
+          "p50": null,
+          "p95": null
+        }
+      }
+    },
+    "down_test_p1": {
+      "denominators": {
+        "answerable_qids": 38,
+        "clarification_gold_qids": 2,
+        "clarification_pred_qids": 0,
+        "conflict_qids": 0,
+        "emitted_claim_citations": 76,
+        "required_oracle_claims": 0,
+        "temporal_qids": 4,
+        "total_qids": 48,
+        "unanswerable_qids": 8
+      },
+      "metrics": {
+        "answerable_coverage": 0.8684,
+        "availability": 1.0,
+        "citation_structural_validity": 1.0,
+        "strict_task_success": 0.6875,
+        "unanswerable_false_answer_rate": 0.125
+      },
+      "run_id": "p5_all_llm_down_test_p1_gated_20261207",
+      "telemetry": {
+        "deadline_exceeded": 0,
+        "degraded_answers": 46,
+        "e2e_elapsed_ms": {
+          "mean": 2393.34,
+          "n": 48,
+          "p50": 2746.41,
+          "p95": 3145.49
+        },
+        "errors": {},
+        "final_breaker_state": {
+          "nvidia/nemotron-3-ultra-550b-a55b:free": "open",
+          "nvidia/nemotron-3.5-lightning:free": "open",
+          "nvidia/nemotron-3.5-super-vl:free": "open"
+        },
+        "served_by": {
+          "local_extractive": 46,
+          "nvidia/nemotron-3-ultra-550b-a55b:free": 2
+        },
+        "ttft_ms": {
+          "mean": null,
+          "n": 0,
+          "p50": null,
+          "p95": null
+        }
+      }
+    },
+    "down_test_p1_nogate": {
+      "denominators": {
+        "answerable_qids": 38,
+        "clarification_gold_qids": 2,
+        "clarification_pred_qids": 0,
+        "conflict_qids": 0,
+        "emitted_claim_citations": 100,
+        "required_oracle_claims": 0,
+        "temporal_qids": 4,
+        "total_qids": 48,
+        "unanswerable_qids": 8
+      },
+      "metrics": {
+        "answerable_coverage": 1.0,
+        "availability": 1.0,
+        "citation_structural_validity": 1.0,
+        "strict_task_success": 0.7083,
+        "unanswerable_false_answer_rate": 0.5
+      },
+      "run_id": "p5_all_llm_down_test_p1_20261207",
+      "telemetry": {
+        "deadline_exceeded": 0,
+        "degraded_answers": 46,
+        "e2e_elapsed_ms": {
+          "mean": 3015.13,
+          "n": 48,
+          "p50": 3426.67,
+          "p95": 4094.14
+        },
+        "errors": {},
+        "final_breaker_state": {
+          "nvidia/nemotron-3-ultra-550b-a55b:free": "open",
+          "nvidia/nemotron-3.5-lightning:free": "open",
+          "nvidia/nemotron-3.5-super-vl:free": "open"
+        },
+        "served_by": {
+          "local_extractive": 46,
+          "nvidia/nemotron-3-ultra-550b-a55b:free": 2
+        },
+        "ttft_ms": {
+          "mean": null,
+          "n": 0,
+          "p50": null,
+          "p95": null
+        }
+      }
+    },
+    "g7_d2": {
+      "denominators": {
+        "answerable_qids": 24,
+        "clarification_gold_qids": 4,
+        "clarification_pred_qids": 4,
+        "conflict_qids": 2,
+        "emitted_claim_citations": 32,
+        "required_oracle_claims": 44,
+        "temporal_qids": 4,
+        "total_qids": 36,
+        "unanswerable_qids": 6
+      },
+      "metrics": {
+        "answerable_coverage": 1.0,
+        "availability": 1.0,
+        "citation_structural_validity": 1.0,
+        "strict_task_success": 0.9167,
+        "unanswerable_false_answer_rate": 0.0
+      },
+      "run_id": "p5_g7_failover_d2_20261207",
+      "telemetry": {
+        "deadline_exceeded": 0,
+        "degraded_answers": 0,
+        "e2e_elapsed_ms": {
+          "mean": 2992.72,
+          "n": 36,
+          "p50": 1791.88,
+          "p95": 12882.97
+        },
+        "errors": {},
+        "final_breaker_state": {
+          "nvidia/nemotron-3-ultra-550b-a55b:free": "open",
+          "nvidia/nemotron-3.5-lightning:free": "closed",
+          "nvidia/nemotron-3.5-super-vl:free": "closed"
+        },
+        "served_by": {
+          "nvidia/nemotron-3-ultra-550b-a55b:free": 6,
+          "nvidia/nemotron-3.5-super-vl:free": 30
+        },
+        "ttft_ms": {
+          "mean": 1017.18,
+          "n": 30,
+          "p50": 723.3,
+          "p95": 1587.95
+        }
+      }
+    },
+    "g7_test_p1": {
+      "denominators": {
+        "answerable_qids": 38,
+        "clarification_gold_qids": 2,
+        "clarification_pred_qids": 0,
+        "conflict_qids": 0,
+        "emitted_claim_citations": 56,
+        "required_oracle_claims": 0,
+        "temporal_qids": 4,
+        "total_qids": 48,
+        "unanswerable_qids": 8
+      },
+      "metrics": {
+        "answerable_coverage": 0.9211,
+        "availability": 1.0,
+        "citation_structural_validity": 1.0,
+        "strict_task_success": 0.8958,
+        "unanswerable_false_answer_rate": 0.0
+      },
+      "run_id": "p5_g7_failover_test_p1_20261207",
+      "telemetry": {
+        "deadline_exceeded": 0,
+        "degraded_answers": 0,
+        "e2e_elapsed_ms": {
+          "mean": 5864.8,
+          "n": 48,
+          "p50": 4840.81,
+          "p95": 14295.96
+        },
+        "errors": {},
+        "final_breaker_state": {
+          "nvidia/nemotron-3-ultra-550b-a55b:free": "open",
+          "nvidia/nemotron-3.5-lightning:free": "closed",
+          "nvidia/nemotron-3.5-super-vl:free": "closed"
+        },
+        "served_by": {
+          "nvidia/nemotron-3-ultra-550b-a55b:free": 2,
+          "nvidia/nemotron-3.5-super-vl:free": 46
+        },
+        "ttft_ms": {
+          "mean": 892.08,
+          "n": 46,
+          "p50": 773.57,
+          "p95": 1532.25
+        }
+      }
+    }
+  },
+  "code_commit": "602a0920eefdf6d772c508dd3fa1e160f3558227",
+  "generated_utc": "2026-12-07T15:47:28.806146+00:00"
+}

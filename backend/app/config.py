@@ -27,6 +27,12 @@ class Settings(BaseSettings):
     OPENROUTER_REQUIRE_FREE_ONLY: bool = True
     OPENROUTER_SITE_URL: str = "https://github.com/Vie-is-mee/UIT-ChatBot"
     OPENROUTER_APP_NAME: str = "UIT-RAG"
+    # Failover chain (P5): abandon a model that sends no token in time, skip it while its breaker is open
+    LLM_FIRST_TOKEN_TIMEOUT_SECONDS: float = 10.0
+    LLM_ATTEMPT_TIMEOUT_SECONDS: float = 25.0
+    LLM_BREAKER_COOLDOWN_SECONDS: float = 120.0
+    # Degraded (extractive) answers need a confident cross-encoder match; calibrated on dev_p1 only
+    LLM_DEGRADED_MIN_RERANK_LOGIT: float = 1.2
 
     LLM_MODEL: str = "models/gemini-2.5-flash-lite"
     LLM_FALLBACK_MODEL: str = "models/gemini-2.5-flash"

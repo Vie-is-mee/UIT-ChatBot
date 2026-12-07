@@ -144,15 +144,7 @@ def create_app(
         if eff_provider is None and settings.RUNTIME_PROFILE == "openrouter_fast" and settings.OPENROUTER_API_KEY:
             import httpx
             from app.rag.diacritics import GuardedDiacriticRestorer
-            from app.rag.nli_verifier import SemanticEntailmentVerifier
-            from app.rag.providers.openrouter import (
-                DEFAULT_OPENROUTER_AUX_MODEL,
-                DEFAULT_OPENROUTER_CORE_MODEL,
-                DEFAULT_OPENROUTER_FAST_JSON_MODEL,
-                DEFAULT_OPENROUTER_FAST_MODEL,
-                OpenRouterProvider,
-                build_openrouter_diacritic_restore_fn,
-            )
+            from app.rag.providers.factory import build_openrouter_stack
             from app.rag.retrievers.reranker import create_fast_mmarco_reranker
             from app.rag.router import RouterConfig
 
@@ -160,54 +152,28 @@ def create_app(
                 limits=httpx.Limits(max_keepalive_connections=16, max_connections=32, keepalive_expiry=30.0),
                 timeout=httpx.Timeout(40.0),
             )
-            core_model_id = (settings.OPENROUTER_MODEL or "").strip() or DEFAULT_OPENROUTER_CORE_MODEL
-            eff_provider = OpenRouterProvider(
-                model_id=core_model_id,
-                mode="grounded_structured",
-                max_tokens=1400,
-                http_client=shared_http,
-            )
-            fast_prov = OpenRouterProvider(
-                model_id=DEFAULT_OPENROUTER_FAST_JSON_MODEL,
-                mode="grounded_structured",
-                use_json_response_format=True,
-                max_tokens=1400,
-                http_client=shared_http,
-            )
-            nli_main = SemanticEntailmentVerifier(
-                model_id=DEFAULT_OPENROUTER_AUX_MODEL,
-                use_json_response_format=True,
-                enforce_reject_unsupported=True,
-                enable_verbatim_fast_path=True,
-                http_client=shared_http,
-            )
-            nli_sec = SemanticEntailmentVerifier(
-                model_id=DEFAULT_OPENROUTER_FAST_MODEL,
-                use_json_response_format=False,
-                enforce_reject_unsupported=True,
-                enable_verbatim_fast_path=True,
-                http_client=shared_http,
-            )
+            stack = build_openrouter_stack(shared_http)
+            eff_provider = stack.primary
+            application.state.llm_breakers = stack.breakers
             fast_reranker = create_fast_mmarco_reranker(max_candidates=8, max_length=192, batch_size=8, local_files_only=True)
             orch_kwargs.update({
-                "fast_provider": fast_prov,
+                "fast_provider": stack.fast,
                 "reranker": fast_reranker,
                 "router_config": RouterConfig(
                     high_conf_logit=5.5,
                     min_logit_margin=1.0,
                     allow_fast_without_ce_logit=True,
                 ),
-                "diacritic_restorer": GuardedDiacriticRestorer(
-                    build_openrouter_diacritic_restore_fn(model_id=core_model_id)
-                ),
+                "diacritic_restorer": GuardedDiacriticRestorer(stack.restore_fn),
                 "enable_self_repair": True,
-                "nli_verifier": nli_main,
-                "secondary_nli_verifier": nli_sec,
+                "nli_verifier": stack.nli_main,
+                "secondary_nli_verifier": stack.nli_secondary,
                 "nli_mode": "fast_and_high_risk",
                 "enable_nli_escalation": True,
                 "enable_dynamic_pruning": True,
                 "pruning_min_logit": 6.5,
                 "pruning_min_margin": 3.0,
+                "degraded_min_rerank_logit": settings.LLM_DEGRADED_MIN_RERANK_LOGIT,
             })
 
         orch = RagOrchestrator(
@@ -271,7 +237,7 @@ def create_app(
     application = FastAPI(
         title="UIT-RAG — Evidence-Grounded Vietnamese RAG API",
         description="Independent student-built Vietnamese Evidence-Grounded RAG & Retrieval Lab.",
-        version="2.0.0",
+        version="2.1.0",
         lifespan=lifespan,
     )
 
@@ -367,7 +333,7 @@ def create_app(
             status_code=200 if ready else 503,
             content={
                 "status": "healthy" if ready else "degraded",
-                "version": "2.0.0",
+                "version": "2.1.0",
                 "profile": settings.RUNTIME_PROFILE,
             },
         )

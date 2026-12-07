@@ -1,0 +1,140 @@
+{
+ "date": "2026-12-07",
+ "rule": "every UI suggestion chip must be answered with a verified citation on the live corpus",
+ "answered": 12,
+ "total": 12,
+ "rows": [
+  {
+   "scope": "uit",
+   "q": "Chuẩn đầu ra tiếng Anh của UIT là gì?",
+   "rep": 0,
+   "status": "answered",
+   "answer": "Từ khóa tuyển sinh 2024 trở đi yêu cầu chứng chỉ tiếng Anh quốc tế TOEIC 4 kỹ năng tối thiểu Nghe - Đọc 450 điểm và Nói - Viết 185 điểm, hoặc tương đương. [E01]\n\nKhóa 2022-2023 yêu cầu TOEIC 4 kỹ năng Nghe - Đọc 450 điểm và Nói - Viết 205 điểm. [E01]\n\nKhóa 2019-2021 yêu cầu TOEIC 4 kỹ năng Nghe - Đọ",
+   "ncite": 1,
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "cache": "miss",
+   "secs": 17.8
+  },
+  {
+   "scope": "uit",
+   "q": "Học phí chương trình chuẩn năm học 2025-2026 là bao nhiêu?",
+   "rep": 0,
+   "status": "answered",
+   "answer": "Chương trình chuẩn năm học 2025-2026 là 37.000.000 VNĐ/năm. [E01]",
+   "ncite": 1,
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "cache": "bypass",
+   "secs": 4.6
+  },
+  {
+   "scope": "uit",
+   "q": "Điểm chuẩn ngành Khoa học máy tính năm 2025 là bao nhiêu?",
+   "rep": 0,
+   "status": "answered",
+   "answer": "Điểm chuẩn ngành Khoa học máy tính năm 2025 là 27,2. [E01]",
+   "ncite": 1,
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "cache": "bypass",
+   "secs": 3.6
+  },
+  {
+   "scope": "uit",
+   "q": "Điểm rèn luyện sinh viên được chấm theo những tiêu chí nào?",
+   "rep": 0,
+   "status": "answered",
+   "answer": "Tiêu chí 1: Ý thức và thái độ tham gia học tập, nghiên cứu khoa học, khoảng điểm 0 - 30 điểm. [E04]\n\nTiêu chí 2: Ý thức chấp hành nội quy, quy chế, quy định trong trường, khoảng điểm 0 - 20 điểm. [E04]\n\nTiêu chí 3: Ý thức tham gia hoạt động chính trị, xã hội, văn thể mỹ, khoảng điểm 0 - 20 điểm. [E0",
+   "ncite": 1,
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "cache": "miss",
+   "secs": 6.6
+  },
+  {
+   "scope": "uit",
+   "q": "UIT có bao nhiêu chương trình đạt kiểm định ASIIN?",
+   "rep": 0,
+   "status": "answered",
+   "answer": "Năm 2026, UIT có tổng cộng 12 chương trình đào tạo đạt chuẩn kiểm định quốc tế ASIIN (Đức). [E02]",
+   "ncite": 1,
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "cache": "miss",
+   "secs": 4.2
+  },
+  {
+   "scope": "uit",
+   "q": "Trường UIT gần đây có thông báo gì mới?",
+   "rep": 0,
+   "status": "answered",
+   "answer": "Sinh viên UIT có bài báo về fuzzing hợp đồng thông minh được JSS chấp nhận (07/12/2026). [E01]\n\nSinh viên UIT nghiên cứu ứng dụng mô hình ngôn ngữ lớn trong giao dịch định lượng tiền mã hóa (07/12/2026). [E01]\n\nSeminar: CoSR và Xu hướng Tự động hóa thiết kế điện tử (04/12/2026). [E01]\n\nUIT gặp gỡ GS",
+   "ncite": 1,
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "cache": "bypass",
+   "secs": 8.3
+  },
+  {
+   "scope": "cnpm",
+   "q": "Sinh viên Khoa Công nghệ Phần mềm sẽ học những gì?",
+   "rep": 0,
+   "status": "answered",
+   "answer": "Sinh viên trình bày được kiến thức nền tảng trong khoa học tự nhiên và khoa học xã hội, đồng thời giải thích được cách vận dụng các kiến thức đó vào Kỹ thuật Phần mềm và thực tiễn. [E01]\n\nSinh viên trình bày được kiến thức nền tảng và chuyên sâu về Công nghệ Thông tin và Kỹ thuật Phần mềm, đồng thời",
+   "ncite": 5,
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "cache": "miss",
+   "secs": 8.4
+  },
+  {
+   "scope": "cnpm",
+   "q": "Khoa Công nghệ Phần mềm có những bộ môn nào?",
+   "rep": 0,
+   "status": "answered",
+   "answer": "Khoa Công nghệ Phần mềm (CNPM) có hai bộ môn: Bộ môn Phát triển Phần mềm và Bộ môn Môi trường ảo và Phát triển Game. [E01]",
+   "ncite": 1,
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "cache": "miss",
+   "secs": 6.9
+  },
+  {
+   "scope": "cnpm",
+   "q": "Điều kiện tốt nghiệp ngành Kỹ thuật Phần mềm là gì?",
+   "rep": 0,
+   "status": "answered",
+   "answer": "Sinh viên phải tích lũy tối thiểu 130 tín chỉ, hoàn thành các môn học bắt buộc của chương trình tương ứng với chuyên ngành, đồng thời đáp ứng đầy đủ các điều kiện khác theo quy chế đào tạo hiện hành của Trường Đại học Công nghệ Thông Tin. [E01]",
+   "ncite": 1,
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "cache": "miss",
+   "secs": 4.1
+  },
+  {
+   "scope": "cnpm",
+   "q": "Khóa luận tốt nghiệp ngành Kỹ thuật Phần mềm có yêu cầu gì?",
+   "rep": 0,
+   "status": "answered",
+   "answer": "Học kỳ 8 cho phép sinh viên làm khóa luận tốt nghiệp, với tổng 10 tín chỉ. [E05]",
+   "ncite": 1,
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "cache": "miss",
+   "secs": 2.2
+  },
+  {
+   "scope": "cnpm",
+   "q": "Tốt nghiệp ngành Kỹ thuật Phần mềm có thể làm những vị trí nào?",
+   "rep": 0,
+   "status": "answered",
+   "answer": "Tốt nghiệp ngành Kỹ thuật Phần mềm có thể làm các vị trí như phân tích, thiết kế, cài đặt, quản trị, bảo trì phần mềm; hoặc làm việc trong các viện nghiên cứu, cơ sở giáo dục, doanh nghiệp, công ty phần mềm và các bộ phận CNTT ở nhiều lĩnh vực. [E01]",
+   "ncite": 1,
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "cache": "miss",
+   "secs": 8.6
+  },
+  {
+   "scope": "cnpm",
+   "q": "Mục tiêu đào tạo của ngành Kỹ thuật Phần mềm là gì?",
+   "rep": 0,
+   "status": "answered",
+   "answer": "Khoa đào tạo kỹ sư ngành Kỹ thuật phần mềm có phẩm chất chính trị vững vàng; có kỷ luật, đạo đức nghề nghiệp; nắm vững kiến thức cơ bản và chuyên môn; có khả năng tổ chức thực hiện nhiệm vụ trong phạm vi quyền hạn của một chuyên viên trong lĩnh vực kỹ thuật phần mềm. Khoa trang bị cho sinh viên kiến",
+   "ncite": 1,
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "cache": "miss",
+   "secs": 4.5
+  }
+ ]
+}
