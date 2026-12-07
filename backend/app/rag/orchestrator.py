@@ -1304,7 +1304,10 @@ class RagOrchestrator:
                     # Audit escalated Primary draft with independent NLI judge when available
                     if self._nli_verifier is not None:
                         esc_nli = self._nli_verifier
-                        if esc_nli.model_id == self._provider.describe().model and self._secondary_nli_verifier is not None:
+                        # Judge must differ from the model that actually wrote the draft (with failover
+                        # that is not necessarily the chain's nominal Primary).
+                        esc_model = (esc_draft.provider_info or self._provider.describe()).model
+                        if esc_nli.model_id == esc_model and self._secondary_nli_verifier is not None:
                             esc_nli = self._secondary_nli_verifier
                         if budget.remaining_seconds() >= esc_nli.min_budget_seconds:
                             ver_esc = await esc_nli.verify_entailment(ver_esc, esc_evidence, budget=budget)
